@@ -1,8 +1,8 @@
 # Base de données
 
-SQLite locale sur chaque appareil, via drift. Schéma **v11** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
+SQLite locale sur chaque appareil, via drift. Schéma **v12** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
 
-## Tables (v11)
+## Tables (v12)
 
 | Table | Module | Rôle |
 |---|---|---|
@@ -36,6 +36,8 @@ SQLite locale sur chaque appareil, via drift. Schéma **v11** (`AppDatabase.late
 | `reservations` | hotel | Réservations (v9) : numéro `R<préfixe>-0001`, chambre, client CRM lié par le téléphone, `arrivalDate` incluse et `departureDate` exclue (jours à minuit UTC), adultes, enfants, statut (`confirmed`, `checkedIn`, `checkedOut`, `cancelled`, `noShow`), canal, tarif par nuit figé |
 | `guest_registrations` | hotel | Fiche de police (v11), une par réservation (même identifiant) : nom, nationalité, pièce d'identité (`nationalId`, `passport`, `residencePermit`, `drivingLicence`, `other`) et numéro, naissance, profession, domicile, provenance, destination |
 | `room_charges` | hotel | Tickets de la caisse mis sur la chambre, en ajout seul (v11) : réservation, ticket (unique), montant. Le ticket est payé avec la méthode `roomCharge` |
+| `channel_feeds` | channels | Liens iCal chambre ↔ canal de vente (v12) : chambre, canal (`bookingCom`, `expedia`…), lien d'import `https` facultatif, jeton secret d'export, état de la dernière synchro (`lastSyncAt`, `lastError`, `failureCount`, `nextAttemptAt`, propres à l'appareil qui importe) |
+| `channel_bookings` | channels | Réservation créée à partir d'un événement iCal (v12) : lien, `externalUid` du canal (unique par lien), réservation |
 | `reservation_payments` | hotel | Acomptes en ajout seul (v9) : moyen, `amountXaf` > 0, référence Mobile Money obligatoire. Modification et suppression refusées par déclencheurs |
 | `room_statuses` | housekeeping | État de ménage d'une chambre (v10), une ligne par chambre (identifiant = celui de la chambre) : `ready`, `dirty`, `cleaning`, `outOfService` (motif). Sans ligne : prête. Un départ postérieur au dernier changement rend la chambre sale |
 | `housekeeping_tasks` | housekeeping | Tâches de ménage (v10) : chambre, jour (minuit UTC), nature (`departure`, `stayOver`, `deepClean`), statut (`pending`, `inProgress`, `done`, `cancelled`), personne, remarques, début et fin |
@@ -73,6 +75,7 @@ SQLite locale sur chaque appareil, via drift. Schéma **v11** (`AppDatabase.late
 | v9 | Gestia Hôtel : tables `room_types`, `rooms`, `reservations`, `reservation_payments`, index `idx_rooms_type`, `idx_reservations_room_dates`, `idx_reservations_customer`, `idx_reservations_reference`, `idx_reservation_payments_reservation`, déclencheurs `trg_reservation_payments_no_update/delete`. Nouvelle valeur d'énumération : `audit_entries.action` = `reservationCancelled`. Ajouts seulement |
 | v10 | Ménage et état des chambres : tables `room_statuses`, `housekeeping_tasks`, index `idx_room_statuses_room` (unique), `idx_housekeeping_tasks_day`, `idx_housekeeping_tasks_staff`. Nouvelles valeurs d'énumération : `audit_entries.action` = `roomOutOfService`, `roomBackInService` ; `staff_members.role` = `housekeeper`. Ajouts seulement |
 | v11 | Séjour : `reservations.checked_in_at` et `checked_out_at`, tables `guest_registrations` et `room_charges`, index `idx_guest_registrations_reservation` (unique), `idx_room_charges_reservation`, `idx_room_charges_order` (unique), déclencheurs `trg_room_charges_no_update/delete`. Nouvelle valeur d'énumération : `payments.method` = `roomCharge`. Ajouts seulement |
+| v12 | Canaux de vente : tables `channel_feeds`, `channel_bookings`, index `idx_channel_feeds_room`, `idx_channel_bookings_uid` (unique), `idx_channel_bookings_reservation`. Ajouts seulement |
 
 ## Index
 

@@ -3,6 +3,7 @@ import 'package:gestia/core/database/app_database.steps.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/features/audit/data/audit_tables.dart';
 import 'package:gestia/features/audit/domain/audit_action.dart';
+import 'package:gestia/features/channels/data/channel_tables.dart';
 import 'package:gestia/features/closing/data/closing_tables.dart';
 import 'package:gestia/features/customers/data/customer_tables.dart';
 import 'package:gestia/features/customers/domain/loyalty.dart';
@@ -71,13 +72,15 @@ part 'app_database.g.dart';
     HousekeepingTasks,
     GuestRegistrations,
     RoomCharges,
+    ChannelFeeds,
+    ChannelBookings,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 11;
+  static const latestSchemaVersion = 12;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -240,9 +243,25 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v12 : canaux de vente (calendriers iCal Booking.com, Expedia…).
+        from11To12: (m, schema) async {
+          await m.createTable(schema.channelFeeds);
+          await m.createTable(schema.channelBookings);
+          for (final sql in _channelIndexes) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
+
+  /// Index des canaux de vente (v12). Un événement d'un canal ne crée
+  /// qu'une seule réservation.
+  static const _channelIndexes = [
+    'CREATE INDEX idx_channel_feeds_room ON channel_feeds (room_id)',
+    'CREATE UNIQUE INDEX idx_channel_bookings_uid ON channel_bookings (feed_id, external_uid)',
+    'CREATE INDEX idx_channel_bookings_reservation ON channel_bookings (reservation_id)',
+  ];
 
   /// Index du ménage (v10).
   static const _housekeepingIndexes = [
@@ -394,6 +413,7 @@ class AppDatabase extends _$AppDatabase {
       ..._closingIndexes,
       ..._hotelIndexes,
       ..._housekeepingIndexes,
+      ..._channelIndexes,
       ..._stayIndexes,
     ];
     for (final sql in statements) {

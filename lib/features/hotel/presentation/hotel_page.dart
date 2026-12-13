@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/ui/empty_state.dart';
 import 'package:gestia/core/ui/money.dart';
+import 'package:gestia/features/channels/presentation/channels_tab.dart';
 import 'package:gestia/features/hotel/domain/hotel.dart';
 import 'package:gestia/features/hotel/domain/hotel_enums.dart';
 import 'package:gestia/features/hotel/domain/room_planning.dart';
@@ -21,7 +22,7 @@ class HotelPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const DefaultTabController(
-      length: 4,
+      length: 5,
       child: Column(
         children: [
           TabBar(
@@ -32,6 +33,7 @@ class HotelPage extends StatelessWidget {
               Tab(text: 'Réservations'),
               Tab(text: 'Ménage'),
               Tab(text: 'Chambres'),
+              Tab(text: 'Canaux'),
             ],
           ),
           Expanded(
@@ -41,6 +43,7 @@ class HotelPage extends StatelessWidget {
                 ReservationsTab(),
                 HousekeepingTab(),
                 RoomsTab(),
+                ChannelsTab(),
               ],
             ),
           ),
