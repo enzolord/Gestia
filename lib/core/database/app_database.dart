@@ -1,0 +1,97 @@
+import 'package:drift/drift.dart';
+import 'package:gestia/core/database/tables/system_tables.dart';
+import 'package:gestia/features/customers/data/customer_tables.dart';
+import 'package:gestia/features/inventory/data/inventory_tables.dart';
+import 'package:gestia/features/inventory/domain/stock_enums.dart';
+import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
+import 'package:gestia/features/menu/data/menu_tables.dart';
+import 'package:gestia/features/pos/data/order_tables.dart';
+import 'package:gestia/features/pos/domain/order_enums.dart';
+import 'package:gestia/features/staff/data/staff_tables.dart';
+import 'package:gestia/features/staff/domain/staff_role.dart';
+
+part 'app_database.g.dart';
+
+/// Base SQLite locale de l'appareil.
+///
+/// Point de composition de la couche données : les tables sont déclarées
+/// dans chaque module (`features/*/data`) et assemblées ici.
+///
+/// Changer le schéma : voir `docs/database.md` (incrémenter
+/// [latestSchemaVersion], lancer `make-migrations`, écrire l'étape).
+@DriftDatabase(
+  tables: [
+    LocalSettings,
+    Devices,
+    SyncOutbox,
+    StaffMembers,
+    MenuCategories,
+    MenuItems,
+    DiningTables,
+    Customers,
+    Orders,
+    OrderLines,
+    Payments,
+    StockItems,
+    StockMovements,
+    RecipeLines,
+  ],
+)
+class AppDatabase extends _$AppDatabase {
+  AppDatabase(super.e);
+
+  /// Version courante du schéma. Toute modification de table l'incrémente.
+  static const latestSchemaVersion = 1;
+
+  @override
+  int get schemaVersion => latestSchemaVersion;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await _createIndexes();
+    },
+    onUpgrade: (m, from, to) async {
+      // Les clés étrangères sont désactivées pendant la migration (procédure
+      // recommandée par SQLite pour les reconstructions de tables), puis
+      // vérifiées avant de valider. Une sauvegarde a été faite avant
+      // l'ouverture (voir DatabaseBackupService) : en cas d'échec, la
+      // transaction est annulée et la sauvegarde permet le retour arrière.
+      await customStatement('PRAGMA foreign_keys = OFF');
+      await transaction(() async {
+        await _upgrade(m, from, to);
+        final violations = await customSelect('PRAGMA foreign_key_check').get();
+        if (violations.isNotEmpty) {
+          throw StateError(
+            'Migration $from -> $to : ${violations.length} violation(s) de clés étrangères',
+          );
+        }
+      });
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
+
+  /// Étapes de migration, une par version. Dès la v2, remplacer par
+  /// `m.runMigrationSteps(...)` généré par `drift_dev make-migrations`.
+  Future<void> _upgrade(Migrator m, int from, int to) async {
+    throw UnsupportedError('Aucune migration définie de v$from vers v$to');
+  }
+
+  Future<void> _createIndexes() async {
+    const statements = [
+      'CREATE INDEX idx_customers_phone ON customers (phone)',
+      'CREATE INDEX idx_orders_status ON orders (status)',
+      'CREATE INDEX idx_order_lines_order ON order_lines (order_id)',
+      'CREATE INDEX idx_order_lines_kitchen ON order_lines (kitchen_status)',
+      'CREATE INDEX idx_payments_order ON payments (order_id)',
+      'CREATE INDEX idx_stock_movements_item ON stock_movements (stock_item_id)',
+      'CREATE INDEX idx_sync_outbox_pending ON sync_outbox (synced_at)',
+    ];
+    for (final sql in statements) {
+      await customStatement(sql);
+    }
+  }
+}
