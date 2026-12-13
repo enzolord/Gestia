@@ -13,6 +13,19 @@ class MobileMoneyUnavailable implements Exception {
   String toString() => message;
 }
 
+/// L'opérateur (ou l'agrégateur) refuse la demande : numéro invalide,
+/// réseau indisponible pour ce compte, clé refusée… Contrairement à
+/// [MobileMoneyUnavailable], réessayer à l'identique ne servirait à rien.
+@immutable
+class MobileMoneyRequestRefused implements Exception {
+  const MobileMoneyRequestRefused(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 /// Réponse de l'opérateur sur une transaction.
 enum GatewayOutcome { pending, successful, failed }
 

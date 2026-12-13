@@ -111,6 +111,16 @@ class DriftMobileMoneyRepository implements MobileMoneyRepository {
         'Opérateur injoignable. Faites payer le client par USSD puis '
         'saisissez la référence du SMS.',
       );
+    } on MobileMoneyRequestRefused catch (e) {
+      await _update(
+        pending.id,
+        (r) => r.copyWith(
+          status: MobileMoneyStatus.failed,
+          failureReason: Value(e.message),
+          resolvedAt: Value(_clock.now()),
+        ),
+      );
+      throw PosException('Demande refusée : ${e.message}');
     }
   }
 
