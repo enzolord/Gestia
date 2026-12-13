@@ -63,5 +63,6 @@ docs/             documentation
 - [Architecture](docs/architecture.md)
 - [Base de données](docs/database.md)
 - [Synchronisation](docs/sync.md)
+- [Installer les versions de test](docs/installation-test.md)
 - Décisions : [ADR 0001](docs/adr/0001-flutter-multiplateforme.md), [0002](docs/adr/0002-sqlite-drift-offline-first.md), [0003](docs/adr/0003-reseau-local-mdns-websocket.md), [0004](docs/adr/0004-identifiants-uuid-v7.md), [0008](docs/adr/0008-gestia-hotel.md), [0009](docs/adr/0009-menage-etat-des-chambres.md)
 - [Contribuer](CONTRIBUTING.md)
