@@ -6,6 +6,7 @@ import 'package:gestia/core/database/tables/sync_columns.dart';
 import 'package:gestia/features/invoicing/domain/e_invoicing.dart';
 import 'package:gestia/features/invoicing/domain/tax_regime.dart';
 import 'package:gestia/features/pos/data/order_tables.dart';
+import 'package:gestia/features/pos/domain/order_enums.dart';
 
 /// Identité légale de l'établissement (v7), une seule ligne active
 /// (`id` = `main`). Recopiée dans chaque facture au moment de l'émission.
@@ -65,4 +66,34 @@ class EInvoiceSubmissions extends Table {
 
   @override
   Set<Column<Object>> get primaryKey => {invoiceId};
+}
+
+/// Avoirs (v8), en ajout seul comme les factures : seul moyen de corriger
+/// une facture scellée. Numérotation continue propre (`AC1-000001`),
+/// contenu figé et chaîné à l'avoir précédent de la série.
+@DataClassName('CreditNoteRow')
+class CreditNotes extends Table with SyncColumns {
+  TextColumn get series => text()();
+  IntColumn get sequence => integer().check(sequence.isBiggerThanValue(0))();
+  TextColumn get number => text().unique()();
+
+  /// Facture corrigée.
+  TextColumn get invoiceId => text().references(Invoices, #id)();
+  TextColumn get orderId => text().references(Orders, #id)();
+  DateTimeColumn get issuedAt => dateTime()();
+
+  /// Responsable (propriétaire ou gérant) qui a autorisé l'avoir.
+  TextColumn get authorizedBy => text()();
+  TextColumn get reason => text().withLength(min: 1, max: 200)();
+
+  /// Moyen de remboursement (espèces ou Mobile Money).
+  TextColumn get refundMethod => textEnum<PaymentMethod>()();
+  BoolColumn get restocked => boolean()();
+  IntColumn get totalExclTaxXaf => integer()();
+  IntColumn get vatXaf => integer()();
+  IntColumn get totalInclTaxXaf =>
+      integer().check(totalInclTaxXaf.isBiggerThanValue(0))();
+  TextColumn get content => text()();
+  TextColumn get previousHash => text()();
+  TextColumn get contentHash => text()();
 }

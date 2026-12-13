@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/core/database/app_database.dart';
 import 'package:gestia/core/providers.dart';
+import 'package:gestia/features/invoicing/data/drift_credit_note_repository.dart';
 import 'package:gestia/features/invoicing/data/drift_invoice_repository.dart';
 import 'package:gestia/features/invoicing/domain/e_invoicing.dart';
 
@@ -40,4 +41,22 @@ final issuedInvoicesProvider = StreamProvider<List<IssuedInvoice>>((
 ) async* {
   final repository = await ref.watch(invoiceRepositoryProvider.future);
   yield* repository.watchInvoices();
+});
+
+final creditNoteRepositoryProvider = FutureProvider<DriftCreditNoteRepository>((
+  ref,
+) async {
+  return DriftCreditNoteRepository(
+    db: ref.watch(databaseProvider),
+    ids: ref.watch(idGeneratorProvider),
+    clock: ref.watch(clockProvider),
+    deviceId: await ref.watch(deviceIdProvider.future),
+  );
+});
+
+final creditNotesProvider = StreamProvider<List<IssuedCreditNote>>((
+  ref,
+) async* {
+  final repository = await ref.watch(creditNoteRepositoryProvider.future);
+  yield* repository.watchCreditNotes();
 });

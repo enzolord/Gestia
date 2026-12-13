@@ -5,12 +5,15 @@ import 'package:gestia/core/database/app_database.dart';
 import 'package:gestia/core/ui/empty_state.dart';
 import 'package:gestia/core/ui/money.dart';
 import 'package:gestia/features/invoicing/data/drift_invoice_repository.dart';
+import 'package:gestia/features/invoicing/domain/credit_note_printable.dart';
 import 'package:gestia/features/invoicing/domain/e_invoicing.dart';
 import 'package:gestia/features/invoicing/domain/invoice_pdf.dart';
 import 'package:gestia/features/invoicing/domain/invoice_text.dart';
 import 'package:gestia/features/invoicing/domain/tax_regime.dart';
+import 'package:gestia/features/invoicing/presentation/credit_note_dialog.dart';
 import 'package:gestia/features/invoicing/presentation/export/invoice_file_saver.dart';
 import 'package:gestia/features/invoicing/presentation/invoicing_providers.dart';
+import 'package:gestia/features/invoicing/presentation/printable_preview_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -41,6 +44,7 @@ class InvoicesTab extends ConsumerWidget {
     final profile = ref.watch(businessProfileProvider).value;
     final toInvoice = ref.watch(invoiceableOrdersProvider).value ?? const [];
     final issued = ref.watch(issuedInvoicesProvider).value ?? const [];
+    final credits = ref.watch(creditNotesProvider).value ?? const [];
     final queued = issued
         .where((i) => i.status == EInvoiceStatus.queued)
         .length;
@@ -162,6 +166,39 @@ class InvoicesTab extends ConsumerWidget {
             ),
             trailing: Text(
               formatXaf(i.row.totalInclTaxXaf),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        if (credits.isNotEmpty) const _Title('Avoirs émis'),
+        for (final c in credits)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (_) => PrintablePreviewDialog(
+                document: CreditNotePrintable.of(
+                  c.document,
+                  contentHash: c.row.contentHash,
+                ),
+                fileName: '${c.row.number}.pdf',
+                author: c.document.seller.legalName,
+              ),
+            ),
+            leading: const Icon(Icons.undo),
+            title: Text(
+              c.row.number,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              [
+                InvoiceMentions.date(c.row.issuedAt),
+                'Facture ${c.document.invoiceNumber}',
+                c.document.refundMethod,
+                c.row.reason,
+              ].join(' · '),
+            ),
+            trailing: Text(
+              '-${formatXaf(c.row.totalInclTaxXaf)}',
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
@@ -409,6 +446,18 @@ class InvoicePreviewDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Fermer'),
+        ),
+        OutlinedButton.icon(
+          key: const Key('credit-note'),
+          onPressed: () {
+            Navigator.of(context).pop();
+            showDialog<void>(
+              context: context,
+              builder: (_) => CreditNoteDialog(invoice: invoice),
+            );
+          },
+          icon: const Icon(Icons.undo),
+          label: const Text('Émettre un avoir'),
         ),
         FilledButton.icon(
           onPressed: () => _exportPdf(context),

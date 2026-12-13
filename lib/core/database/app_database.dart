@@ -3,6 +3,7 @@ import 'package:gestia/core/database/app_database.steps.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/features/audit/data/audit_tables.dart';
 import 'package:gestia/features/audit/domain/audit_action.dart';
+import 'package:gestia/features/closing/data/closing_tables.dart';
 import 'package:gestia/features/customers/data/customer_tables.dart';
 import 'package:gestia/features/customers/domain/loyalty.dart';
 import 'package:gestia/features/customers/domain/messaging.dart';
@@ -55,13 +56,16 @@ part 'app_database.g.dart';
     BusinessProfiles,
     Invoices,
     EInvoiceSubmissions,
+    CreditNotes,
+    ZReports,
+    ZReportItems,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 7;
+  static const latestSchemaVersion = 8;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -71,7 +75,7 @@ class AppDatabase extends _$AppDatabase {
     onCreate: (m) async {
       await m.createAll();
       await _createIndexes();
-      for (final sql in _appendOnlyTriggers) {
+      for (final sql in [..._appendOnlyTriggers, ..._closingTriggers]) {
         await customStatement(sql);
       }
     },
@@ -174,9 +178,71 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v8 : avoirs et rapports Z de clôture. Ajouts seulement, plus des
+        // déclencheurs : avoirs et Z inaltérables, tickets clôturés figés.
+        from7To8: (m, schema) async {
+          await m.createTable(schema.creditNotes);
+          await m.createTable(schema.zReports);
+          await m.createTable(schema.zReportItems);
+          for (final sql in [..._closingIndexes, ..._closingTriggers]) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
+
+  /// Index des avoirs et des clôtures (v8).
+  static const _closingIndexes = [
+    'CREATE UNIQUE INDEX idx_credit_notes_series_seq ON credit_notes (series, sequence)',
+    'CREATE INDEX idx_credit_notes_invoice ON credit_notes (invoice_id)',
+    'CREATE UNIQUE INDEX idx_z_reports_series_seq ON z_reports (series, sequence)',
+    'CREATE INDEX idx_z_report_items_report ON z_report_items (z_report_id)',
+  ];
+
+  /// Inaltérabilité (v8) : avoirs, Z et liens Z -> pièces en ajout seul ;
+  /// un ticket couvert par un Z, ses lignes et ses paiements sont figés
+  /// (seul l'avancement en cuisine d'une ligne peut encore changer).
+  static final List<String> _closingTriggers = [
+    for (final table in ['credit_notes', 'z_reports', 'z_report_items'])
+      for (final event in ['UPDATE', 'DELETE'])
+        "CREATE TRIGGER trg_${table}_no_${event.toLowerCase()} BEFORE $event ON $table BEGIN SELECT RAISE(ABORT, '$table : donnée inaltérable'); END",
+    for (final event in ['UPDATE', 'DELETE'])
+      _lockTrigger('orders', event, _zLocked('OLD.id')),
+    for (final event in ['INSERT', 'UPDATE', 'DELETE'])
+      _lockTrigger(
+        'payments',
+        event,
+        _zLocked(event == 'INSERT' ? 'NEW.order_id' : 'OLD.order_id'),
+      ),
+    _lockTrigger('order_lines', 'INSERT', _zLocked('NEW.order_id')),
+    _lockTrigger('order_lines', 'DELETE', _zLocked('OLD.order_id')),
+    _lockTrigger(
+      'order_lines',
+      'UPDATE',
+      '${_zLocked('OLD.order_id')} AND (${[for (final c in _frozenLineColumns) 'NEW.$c IS NOT OLD.$c'].join(' OR ')})',
+    ),
+  ];
+
+  /// Colonnes d'une ligne clôturée qui ne changent plus.
+  static const _frozenLineColumns = [
+    'order_id',
+    'menu_item_id',
+    'name_snapshot',
+    'unit_price_xaf',
+    'quantity',
+    'deleted_at',
+  ];
+
+  static String _lockTrigger(String table, String event, String when) =>
+      'CREATE TRIGGER trg_${table}_z_locked_${event.toLowerCase()} '
+      'BEFORE $event ON $table WHEN $when BEGIN '
+      "SELECT RAISE(ABORT, 'ticket clôturé par un rapport Z : inaltérable'); "
+      'END';
+
+  static String _zLocked(String orderId) =>
+      "EXISTS (SELECT 1 FROM z_report_items WHERE entity_table = 'orders' "
+      'AND entity_id = $orderId)';
 
   /// Index du journal d'audit, des factures et des rapports (v7).
   static const _reportingIndexes = [
@@ -237,6 +303,7 @@ class AppDatabase extends _$AppDatabase {
       ..._inventoryIndexes,
       ..._customerIndexes,
       ..._reportingIndexes,
+      ..._closingIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);

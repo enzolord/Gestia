@@ -104,7 +104,8 @@ class StockLedger {
       switch (m.reason) {
         case StockMovementReason.purchase:
           flow.purchased += m.delta;
-        case StockMovementReason.sale:
+        case StockMovementReason.sale || StockMovementReason.returned:
+          // Un retour (avoir) annule une partie de la consommation vendue.
           flow.sold -= m.delta;
         case StockMovementReason.waste:
           flow.wasted -= m.delta;

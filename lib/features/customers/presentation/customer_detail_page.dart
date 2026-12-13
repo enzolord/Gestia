@@ -264,6 +264,7 @@ class _Loyalty extends ConsumerWidget {
           LoyaltyKind.earn => 'Points gagnés',
           LoyaltyKind.redeem => 'Points utilisés',
           LoyaltyKind.adjustment => e.note ?? 'Ajustement',
+          LoyaltyKind.reversal => e.note ?? 'Points repris (avoir)',
         } +
         ticket;
   }
