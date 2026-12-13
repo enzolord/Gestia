@@ -3,6 +3,7 @@ import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/ui/money.dart';
 import 'package:gestia/features/reports/domain/remote_monitoring.dart';
 import 'package:gestia/features/reports/domain/sales_report.dart';
+import 'package:gestia/features/reports/presentation/report_widgets.dart';
 import 'package:gestia/features/reports/presentation/reports_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,51 +68,54 @@ class SalesReportView extends StatelessWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            _Kpi(
+            ReportKpi(
               key: const Key('kpi-revenue'),
               label: 'Chiffre d’affaires',
               value: formatXaf(r.revenueXaf),
             ),
-            _Kpi(label: 'Tickets', value: '${r.ticketCount}'),
-            _Kpi(label: 'Panier moyen', value: formatXaf(r.averageTicketXaf)),
-            _Kpi(
+            ReportKpi(label: 'Tickets', value: '${r.ticketCount}'),
+            ReportKpi(
+              label: 'Panier moyen',
+              value: formatXaf(r.averageTicketXaf),
+            ),
+            ReportKpi(
               label: 'Annulations',
               value: '${r.cancellations.length} · ${formatXaf(r.cancelledXaf)}',
               alert: r.cancellations.isNotEmpty,
             ),
-            _Kpi(label: 'Remises', value: formatXaf(r.discountXaf)),
+            ReportKpi(label: 'Remises', value: formatXaf(r.discountXaf)),
           ],
         ),
         if (r.byDay.length > 1) ...[
-          const _SectionTitle('Ventes par jour'),
+          const ReportSectionTitle('Ventes par jour'),
           _DayBars(days: r.byDay),
         ],
-        const _SectionTitle('Articles les plus vendus'),
+        const ReportSectionTitle('Articles les plus vendus'),
         if (r.byItem.isEmpty) const Text('Aucune vente sur la période.'),
         for (final i in r.byItem.take(10))
-          _Row(
+          ReportRow(
             i.name,
             '${i.quantity} vendu${i.quantity > 1 ? 's' : ''}',
             formatXaf(i.revenueXaf),
           ),
-        const _SectionTitle('Moyens de paiement'),
+        const ReportSectionTitle('Moyens de paiement'),
         if (r.byPayment.isEmpty) const Text('Aucun encaissement.'),
         for (final p in r.byPayment)
-          _Row(p.label, '${p.count} paiement(s)', formatXaf(p.amountXaf)),
-        const _SectionTitle('Par employé'),
+          ReportRow(p.label, '${p.count} paiement(s)', formatXaf(p.amountXaf)),
+        const ReportSectionTitle('Par employé'),
         if (r.byStaff.isEmpty) const Text('Aucune activité.'),
         for (final s in r.byStaff)
-          _Row(
+          ReportRow(
             s.name,
             '${s.tickets} ticket(s) · ${s.cancelledCount} annulation(s)'
             '${s.discountXaf > 0 ? ' · remises ${formatXaf(s.discountXaf)}' : ''}',
             formatXaf(s.revenueXaf),
             alert: s.cancelledCount > 0,
           ),
-        const _SectionTitle('Annulations'),
+        const ReportSectionTitle('Annulations'),
         if (r.cancellations.isEmpty) const Text('Aucune annulation.'),
         for (final c in r.cancellations)
-          _Row(
+          ReportRow(
             'Ticket ${c.ticketNumber} · ${c.staffName}',
             c.reason ?? 'Sans motif',
             formatXaf(c.amountXaf),
@@ -253,90 +257,6 @@ class RemoteSnapshotDialog extends StatelessWidget {
     final l = utc.toLocal();
     String two(int v) => v.toString().padLeft(2, '0');
     return '${two(l.day)}/${two(l.month)} à ${two(l.hour)}:${two(l.minute)}';
-  }
-}
-
-class _Kpi extends StatelessWidget {
-  const _Kpi({
-    required this.label,
-    required this.value,
-    this.alert = false,
-    super.key,
-  });
-
-  final String label;
-  final String value;
-  final bool alert;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = GestiaPalette.of(context);
-    return Container(
-      constraints: const BoxConstraints(minWidth: 160),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: alert ? p.dangerBg : p.surface,
-        border: Border.all(color: p.border),
-        borderRadius: BorderRadius.circular(GestiaRadii.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(color: p.muted, fontSize: 13)),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              color: alert ? p.dangerFg : p.ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 24, bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ),
-  );
-}
-
-class _Row extends StatelessWidget {
-  const _Row(this.title, this.subtitle, this.amount, {this.alert = false});
-
-  final String title;
-  final String subtitle;
-  final String amount;
-  final bool alert;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = GestiaPalette.of(context);
-    return ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle),
-      trailing: Text(
-        amount,
-        style: TextStyle(
-          fontWeight: FontWeight.w700,
-          color: alert ? p.dangerFg : p.ink,
-        ),
-      ),
-    );
   }
 }
 

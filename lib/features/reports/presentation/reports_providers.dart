@@ -5,7 +5,9 @@ import 'package:gestia/core/providers.dart';
 import 'package:gestia/features/audit/data/audit_log.dart';
 import 'package:gestia/features/audit/domain/audit_chain.dart';
 import 'package:gestia/features/invoicing/presentation/invoicing_providers.dart';
+import 'package:gestia/features/reports/data/drift_hotel_report_repository.dart';
 import 'package:gestia/features/reports/data/drift_report_repository.dart';
+import 'package:gestia/features/reports/domain/hotel_report.dart';
 import 'package:gestia/features/reports/domain/remote_monitoring.dart';
 import 'package:gestia/features/reports/domain/sales_report.dart';
 
@@ -90,3 +92,15 @@ final ownerSnapshotProvider = FutureProvider<OwnerSnapshot>((ref) async {
     invoiceIssues: invoiceIssues.length,
   );
 });
+
+// --- Hôtel ------------------------------------------------------------------
+
+final hotelReportRepositoryProvider = Provider<DriftHotelReportRepository>(
+  (ref) => DriftHotelReportRepository(ref.watch(databaseProvider)),
+);
+
+final StreamProviderFamily<HotelReport, ReportPeriod> hotelReportProvider =
+    StreamProvider.family<HotelReport, ReportPeriod>((ref, period) {
+      final (from, to) = period.range(ref.watch(clockProvider).now());
+      return ref.watch(hotelReportRepositoryProvider).watch(from, to);
+    });
