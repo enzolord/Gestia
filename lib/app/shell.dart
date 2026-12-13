@@ -1,5 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/ui/sync_status_indicator.dart';
+import 'package:gestia/features/inventory/presentation/inventory_providers.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,7 +26,7 @@ enum AppDestination {
 
 /// Coque adaptative : barre du bas sur téléphone, rail latéral sur
 /// tablette et PC de caisse.
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({required this.shell, super.key});
 
   final StatefulNavigationShell shell;
@@ -35,7 +37,13 @@ class AppShell extends StatelessWidget {
       shell.goBranch(index, initialLocation: index == shell.currentIndex);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final alerts = ref.watch(restockAlertCountProvider);
+    Widget icon(AppDestination d, IconData data) => Badge(
+      isLabelVisible: d == AppDestination.inventory && alerts > 0,
+      label: Text('$alerts'),
+      child: Icon(data),
+    );
     final wide = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
     final title = _Title(
       label: AppDestination.values[shell.currentIndex].label,
@@ -61,8 +69,8 @@ class AppShell extends StatelessWidget {
               destinations: [
                 for (final d in AppDestination.values)
                   NavigationRailDestination(
-                    icon: Icon(d.outlinedIcon),
-                    selectedIcon: Icon(d.icon),
+                    icon: icon(d, d.outlinedIcon),
+                    selectedIcon: icon(d, d.icon),
                     label: Text(d.label),
                     padding: const EdgeInsets.symmetric(vertical: 4),
                   ),
@@ -83,8 +91,8 @@ class AppShell extends StatelessWidget {
         destinations: [
           for (final d in AppDestination.values)
             NavigationDestination(
-              icon: Icon(d.outlinedIcon),
-              selectedIcon: Icon(d.icon),
+              icon: icon(d, d.outlinedIcon),
+              selectedIcon: icon(d, d.icon),
               label: d.label,
             ),
         ],

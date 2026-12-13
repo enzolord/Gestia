@@ -10,6 +10,8 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -148,6 +150,56 @@ void main() {
         expect(entries.single.originDeviceId, isNull);
         expect(entries.single.syncedAt, isNull);
         expect(await newDb.select(newDb.syncInbox).get(), isEmpty);
+      },
+    );
+  });
+
+  test('v4 -> v5 conserve le stock et ajoute les inventaires', () async {
+    final at = DateTime.utc(2026, 12, 1).toIso8601String();
+    await verifier.testWithDataIntegrity(
+      oldVersion: 4,
+      newVersion: 5,
+      createOld: v4.DatabaseAtV4.new,
+      createNew: v5.DatabaseAtV5.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch
+          ..insert(
+            oldDb.stockItems,
+            v4.StockItemsCompanion.insert(
+              id: 'stock-1',
+              createdAt: at,
+              updatedAt: at,
+              originDeviceId: 'device-1',
+              name: 'Poulet',
+              unit: 'kg',
+              alertThreshold: const Value(2),
+            ),
+          )
+          ..insert(
+            oldDb.stockMovements,
+            v4.StockMovementsCompanion.insert(
+              id: 'move-1',
+              createdAt: at,
+              updatedAt: at,
+              originDeviceId: 'device-1',
+              stockItemId: 'stock-1',
+              delta: 12.5,
+              reason: 'purchase',
+            ),
+          );
+      },
+      validateItems: (newDb) async {
+        final item = await newDb.select(newDb.stockItems).getSingle();
+        expect(item.name, 'Poulet');
+        expect(item.alertThreshold, 2);
+        expect(item.unitCostXaf, 0);
+        final move = await newDb.select(newDb.stockMovements).getSingle();
+        expect(move.delta, 12.5);
+        expect(move.inventoryCountId, isNull);
+        expect(move.note, isNull);
+        expect(await newDb.select(newDb.inventoryCounts).get(), isEmpty);
+        expect(await newDb.select(newDb.inventoryCountLines).get(), isEmpty);
       },
     );
   });

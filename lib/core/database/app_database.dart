@@ -40,13 +40,15 @@ part 'app_database.g.dart';
     StockMovements,
     RecipeLines,
     MobileMoneyTransactions,
+    InventoryCounts,
+    InventoryCountLines,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 4;
+  static const latestSchemaVersion = 5;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -109,6 +111,22 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v5 : stocks et fiches techniques (coût unitaire, inventaires,
+        // motif et note des mouvements). Ajouts seulement : aucune donnée
+        // existante n'est modifiée.
+        from4To5: (m, schema) async {
+          await m.addColumn(schema.stockItems, schema.stockItems.unitCostXaf);
+          await m.addColumn(
+            schema.stockMovements,
+            schema.stockMovements.inventoryCountId,
+          );
+          await m.addColumn(schema.stockMovements, schema.stockMovements.note);
+          await m.createTable(schema.inventoryCounts);
+          await m.createTable(schema.inventoryCountLines);
+          for (final sql in _inventoryIndexes) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
@@ -116,6 +134,12 @@ class AppDatabase extends _$AppDatabase {
   static const _mobileMoneyIndexes = [
     'CREATE INDEX idx_momo_tx_order ON mobile_money_transactions (order_id)',
     'CREATE INDEX idx_momo_tx_status ON mobile_money_transactions (status)',
+  ];
+
+  static const _inventoryIndexes = [
+    'CREATE INDEX idx_recipe_lines_menu_item ON recipe_lines (menu_item_id)',
+    'CREATE INDEX idx_stock_movements_order ON stock_movements (order_id)',
+    'CREATE INDEX idx_count_lines_count ON inventory_count_lines (inventory_count_id)',
   ];
 
   Future<void> _createIndexes() async {
@@ -128,6 +152,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX idx_stock_movements_item ON stock_movements (stock_item_id)',
       'CREATE INDEX idx_sync_outbox_pending ON sync_outbox (synced_at)',
       ..._mobileMoneyIndexes,
+      ..._inventoryIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);

@@ -50,6 +50,8 @@ Map<String, SyncTable> syncTables(AppDatabase db) => {
     SyncTable(db.stockMovements, StockMovementRow.fromJson),
     SyncTable(db.recipeLines, RecipeLineRow.fromJson),
     SyncTable(db.mobileMoneyTransactions, MobileMoneyTransactionRow.fromJson),
+    SyncTable(db.inventoryCounts, InventoryCountRow.fromJson),
+    SyncTable(db.inventoryCountLines, InventoryCountLineRow.fromJson),
   ])
     t.name: t,
 };
@@ -290,7 +292,10 @@ class SyncApplier {
             );
           }
         }
-      case 'payments' || 'stock_movements':
+      case 'payments' ||
+          'stock_movements' ||
+          'inventory_counts' ||
+          'inventory_count_lines':
         // Données en ajout seul : jamais modifiées après coup.
         if (existing != null) {
           return const _Verdict.skip('donnée en ajout seul');
