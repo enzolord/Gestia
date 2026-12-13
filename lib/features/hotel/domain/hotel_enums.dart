@@ -53,3 +53,22 @@ enum ReservationSource {
     other => 'Autre',
   };
 }
+
+/// Pièce d'identité relevée sur la fiche de police.
+///
+/// Stockés par nom : n'en renommer aucun, seulement en ajouter.
+enum IdDocumentType {
+  nationalId,
+  passport,
+  residencePermit,
+  drivingLicence,
+  other;
+
+  String get label => switch (this) {
+    nationalId => 'CNI',
+    passport => 'Passeport',
+    residencePermit => 'Carte de séjour',
+    drivingLicence => 'Permis de conduire',
+    other => 'Autre',
+  };
+}

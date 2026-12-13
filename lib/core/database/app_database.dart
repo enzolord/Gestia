@@ -69,13 +69,15 @@ part 'app_database.g.dart';
     ReservationPayments,
     RoomStatuses,
     HousekeepingTasks,
+    GuestRegistrations,
+    RoomCharges,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 10;
+  static const latestSchemaVersion = 11;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -89,6 +91,7 @@ class AppDatabase extends _$AppDatabase {
         ..._appendOnlyTriggers,
         ..._closingTriggers,
         ..._hotelTriggers,
+        ..._stayTriggers,
       ]) {
         await customStatement(sql);
       }
@@ -220,6 +223,23 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v11 : arrivée et départ, fiche de police, tickets mis sur la
+        // chambre. Ajouts seulement.
+        from10To11: (m, schema) async {
+          await m.addColumn(
+            schema.reservations,
+            schema.reservations.checkedInAt,
+          );
+          await m.addColumn(
+            schema.reservations,
+            schema.reservations.checkedOutAt,
+          );
+          await m.createTable(schema.guestRegistrations);
+          await m.createTable(schema.roomCharges);
+          for (final sql in [..._stayIndexes, ..._stayTriggers]) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
@@ -244,6 +264,20 @@ class AppDatabase extends _$AppDatabase {
   static final List<String> _hotelTriggers = [
     for (final event in ['UPDATE', 'DELETE'])
       "CREATE TRIGGER trg_reservation_payments_no_${event.toLowerCase()} BEFORE $event ON reservation_payments BEGIN SELECT RAISE(ABORT, 'reservation_payments : donnée inaltérable'); END",
+  ];
+
+  /// Index des séjours (v11) : une fiche de police par réservation, un
+  /// ticket mis sur une seule chambre.
+  static const _stayIndexes = [
+    'CREATE UNIQUE INDEX idx_guest_registrations_reservation ON guest_registrations (reservation_id)',
+    'CREATE INDEX idx_room_charges_reservation ON room_charges (reservation_id)',
+    'CREATE UNIQUE INDEX idx_room_charges_order ON room_charges (order_id)',
+  ];
+
+  /// Tickets mis sur la chambre en ajout seul (v11).
+  static final List<String> _stayTriggers = [
+    for (final event in ['UPDATE', 'DELETE'])
+      "CREATE TRIGGER trg_room_charges_no_${event.toLowerCase()} BEFORE $event ON room_charges BEGIN SELECT RAISE(ABORT, 'room_charges : donnée inaltérable'); END",
   ];
 
   /// Index des avoirs et des clôtures (v8).
@@ -360,6 +394,7 @@ class AppDatabase extends _$AppDatabase {
       ..._closingIndexes,
       ..._hotelIndexes,
       ..._housekeepingIndexes,
+      ..._stayIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);

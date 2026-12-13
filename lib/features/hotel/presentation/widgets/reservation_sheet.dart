@@ -1,10 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/theme.dart';
+import 'package:gestia/core/providers.dart';
 import 'package:gestia/core/ui/money.dart';
 import 'package:gestia/features/hotel/domain/hotel.dart';
 import 'package:gestia/features/hotel/domain/hotel_enums.dart';
+import 'package:gestia/features/hotel/domain/stay_period.dart';
 import 'package:gestia/features/hotel/presentation/hotel_actions.dart';
 import 'package:gestia/features/hotel/presentation/hotel_providers.dart';
+import 'package:gestia/features/hotel/presentation/widgets/check_in_dialog.dart';
+import 'package:gestia/features/hotel/presentation/widgets/folio_sheet.dart';
 import 'package:gestia/features/hotel/presentation/widgets/reservation_dialog.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/payment_method_label.dart';
@@ -32,7 +36,11 @@ class ReservationSheet extends ConsumerWidget {
         ref.watch(reservationPaymentsProvider(r.id)).value ?? const [];
     final paid = payments.fold(0, (sum, x) => sum + x.amountXaf);
     final balance = r.lodgingXaf - paid;
-    final editable = r.status == ReservationStatus.confirmed;
+    final expected = r.status == ReservationStatus.confirmed;
+    final inHouse = r.status == ReservationStatus.checkedIn;
+    final arrived = !r.stay.arrival.isAfter(
+      StayPeriod.day(ref.watch(clockProvider).now()),
+    );
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -73,8 +81,27 @@ class ReservationSheet extends ConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (r.status.holdsRoom)
+                if (expected && arrived)
                   FilledButton.icon(
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
+                      final done = await showDialog<bool>(
+                        context: context,
+                        builder: (_) => CheckInDialog(reservation: r),
+                      );
+                      if (done ?? false) navigator.pop();
+                    },
+                    icon: const Icon(Icons.login),
+                    label: const Text('Arrivée'),
+                  ),
+                if (inHouse || r.status == ReservationStatus.checkedOut)
+                  FilledButton.icon(
+                    onPressed: () => FolioSheet.show(context, r.id),
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: const Text('Note du séjour'),
+                  ),
+                if (expected)
+                  OutlinedButton.icon(
                     onPressed: () => showDialog<void>(
                       context: context,
                       builder: (_) => DepositDialog(reservation: r),
@@ -82,7 +109,7 @@ class ReservationSheet extends ConsumerWidget {
                     icon: const Icon(Icons.payments_outlined),
                     label: const Text('Acompte'),
                   ),
-                if (editable) ...[
+                if (expected || inHouse)
                   OutlinedButton.icon(
                     onPressed: () {
                       Navigator.of(context).pop();
@@ -92,8 +119,9 @@ class ReservationSheet extends ConsumerWidget {
                       );
                     },
                     icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Modifier'),
+                    label: Text(inHouse ? 'Prolonger / écourter' : 'Modifier'),
                   ),
+                if (expected) ...[
                   OutlinedButton(
                     onPressed: () async {
                       final navigator = Navigator.of(context);
@@ -150,16 +178,27 @@ class _AmountRow extends StatelessWidget {
 
 /// Saisie d'un acompte (espèces, Mobile Money avec référence, carte).
 class DepositDialog extends ConsumerStatefulWidget {
-  const DepositDialog({required this.reservation, super.key});
+  const DepositDialog({
+    required this.reservation,
+    this.title = 'Acompte',
+    this.initialAmountXaf,
+    super.key,
+  });
 
   final Reservation reservation;
+  final String title;
+
+  /// Montant proposé (solde de la note au départ).
+  final int? initialAmountXaf;
 
   @override
   ConsumerState<DepositDialog> createState() => _DepositDialogState();
 }
 
 class _DepositDialogState extends ConsumerState<DepositDialog> {
-  final _amount = TextEditingController();
+  late final _amount = TextEditingController(
+    text: widget.initialAmountXaf?.toString(),
+  );
   final _reference = TextEditingController();
   PaymentMethod _method = PaymentMethod.cash;
 
@@ -194,7 +233,7 @@ class _DepositDialogState extends ConsumerState<DepositDialog> {
         amountXaf: amount,
         reference: _reference.text,
       ),
-      success: 'Acompte de ${formatXaf(amount)} enregistré.',
+      success: '${formatXaf(amount)} encaissés.',
     );
     if (ok) navigator.pop();
   }
@@ -202,7 +241,7 @@ class _DepositDialogState extends ConsumerState<DepositDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Acompte'),
+      title: Text(widget.title),
       content: SizedBox(
         width: 360,
         child: Column(

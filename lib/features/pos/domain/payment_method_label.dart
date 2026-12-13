@@ -8,5 +8,6 @@ extension PaymentMethodLabel on PaymentMethod {
     PaymentMethod.orangeMoney => 'Orange Money',
     PaymentMethod.card => 'Carte',
     PaymentMethod.loyalty => 'Points fidélité',
+    PaymentMethod.roomCharge => 'Sur la chambre',
   };
 }
