@@ -149,6 +149,14 @@ class _MobileMoneyPaymentDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (ref.watch(mobileMoneySimulatedProvider)) ...[
+              const _Notice(
+                'Mode démonstration : aucun argent réel. Saisissez la clé '
+                'SasPay dans Réseau local › Paiements Mobile Money.',
+                danger: true,
+              ),
+              const SizedBox(height: 12),
+            ],
             if (pending != null)
               _Waiting(transaction: pending)
             else

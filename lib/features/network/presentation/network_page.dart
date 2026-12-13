@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/features/network/network_controller.dart';
+import 'package:gestia/features/payments/presentation/saspay_settings_page.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Réglages du réseau local : rôle de l'appareil, code réseau, adresse de
@@ -140,6 +142,14 @@ class _NetworkPageState extends ConsumerState<NetworkPage> {
                   onPressed: _save,
                   icon: const Icon(Icons.save),
                   label: const Text('Enregistrer et appliquer'),
+                ),
+                const SizedBox(height: 24),
+                ListTile(
+                  leading: const Icon(Icons.phone_android),
+                  title: const Text('Paiements Mobile Money (SasPay)'),
+                  subtitle: const Text('Clé SasPay de cet appareil'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(SasPaySettingsPage.path),
                 ),
               ],
             ),

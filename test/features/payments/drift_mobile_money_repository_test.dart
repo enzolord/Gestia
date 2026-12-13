@@ -6,6 +6,7 @@ import 'package:gestia/features/menu/data/demo_menu_seeder.dart';
 import 'package:gestia/features/payments/data/drift_mobile_money_repository.dart';
 import 'package:gestia/features/payments/data/sandbox_mobile_money_gateway.dart';
 import 'package:gestia/features/payments/domain/mobile_money.dart';
+import 'package:gestia/features/payments/domain/mobile_money_gateway.dart';
 import 'package:gestia/features/pos/data/drift_pos_repository.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/pos_order.dart';
@@ -194,6 +195,45 @@ void main() {
       },
     );
 
+    test(
+      'demande refusée par l’agrégateur : échec tracé, ticket libéré',
+      () async {
+        final refusing = DriftMobileMoneyRepository(
+          db: db,
+          ids: const UuidV7Generator(),
+          clock: clock,
+          deviceId: 'device-1',
+          gateway: _RefusingGateway(),
+        );
+        final id = await ticketWith(['Eru']);
+
+        await expectLater(
+          refusing.requestPayment(
+            id,
+            operator: MobileMoneyOperator.orangeMoney,
+            phone: '690123456',
+          ),
+          throwsA(
+            isA<PosException>().having(
+              (e) => e.message,
+              'message',
+              contains('Numéro invalide'),
+            ),
+          ),
+        );
+        final rows = await db.select(db.mobileMoneyTransactions).get();
+        expect(rows.single.status, MobileMoneyStatus.failed);
+        expect(rows.single.failureReason, 'Numéro invalide');
+        // Le ticket n'est pas bloqué : une nouvelle demande est possible.
+        final retry = await momo.requestPayment(
+          id,
+          operator: MobileMoneyOperator.mtnMomo,
+          phone: '677123456',
+        );
+        expect(retry.status, MobileMoneyStatus.pending);
+      },
+    );
+
     test('refuse un numéro invalide et un ticket vide', () async {
       final id = await ticketWith(['Eru']);
       await expectLater(
@@ -334,4 +374,15 @@ void main() {
         .toSet();
     expect(tables, containsAll(['payments', 'mobile_money_transactions']));
   });
+}
+
+class _RefusingGateway extends SandboxMobileMoneyGateway {
+  @override
+  Future<String> requestPayment({
+    required MobileMoneyOperator operator,
+    required String phone,
+    required int amountXaf,
+    required String externalId,
+    required String description,
+  }) async => throw const MobileMoneyRequestRefused('Numéro invalide');
 }
