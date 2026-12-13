@@ -7,11 +7,15 @@ import 'package:gestia/core/time/clock.dart';
 import 'package:gestia/features/audit/data/audit_log.dart';
 import 'package:gestia/features/audit/domain/audit_action.dart';
 import 'package:gestia/features/customers/domain/phone_number.dart';
+import 'package:gestia/features/hotel/domain/folio.dart';
 import 'package:gestia/features/hotel/domain/hotel.dart';
 import 'package:gestia/features/hotel/domain/hotel_enums.dart';
 import 'package:gestia/features/hotel/domain/stay_period.dart';
 import 'package:gestia/features/pos/data/drift_pos_repository.dart';
+import 'package:gestia/features/pos/data/order_settlement.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
+import 'package:gestia/features/pos/domain/payment_method_label.dart';
+import 'package:gestia/features/pos/domain/pos_repository.dart';
 
 class DriftHotelRepository implements HotelRepository {
   DriftHotelRepository({
@@ -30,6 +34,13 @@ class DriftHotelRepository implements HotelRepository {
   final String _deviceId;
 
   OutboxRecorder get _outbox => OutboxRecorder(_db, _clock);
+
+  late final OrderSettlement _settlement = OrderSettlement(
+    db: _db,
+    ids: _ids,
+    clock: _clock,
+    deviceId: _deviceId,
+  );
 
   late final AuditLog _audit = AuditLog(
     db: _db,
@@ -229,11 +240,24 @@ class DriftHotelRepository implements HotelRepository {
   Future<Reservation> updateReservation(String id, ReservationDraft draft) =>
       _db.transaction(() async {
         final existing = await _reservationRow(id);
-        if (existing.status != ReservationStatus.confirmed) {
+        final inHouse = existing.status == ReservationStatus.checkedIn;
+        if (existing.status != ReservationStatus.confirmed && !inHouse) {
           throw HotelException(
             'Réservation ${existing.status.label.toLowerCase()} : '
             'elle ne peut plus être modifiée.',
           );
+        }
+        if (inHouse &&
+            (draft.roomId != existing.roomId ||
+                draft.stay.arrival != existing.arrivalDate)) {
+          throw const HotelException(
+            'Client en séjour : seuls le départ, le tarif, les personnes et '
+            'les remarques peuvent changer.',
+          );
+        }
+        if (inHouse &&
+            draft.stay.departure.isBefore(StayPeriod.day(_clock.now()))) {
+          throw const HotelException('Le départ ne peut pas être passé.');
         }
         final valid = await _validate(draft, exceptId: id);
         final updated = existing.copyWith(
@@ -318,10 +342,8 @@ class DriftHotelRepository implements HotelRepository {
     if (amountXaf <= 0) {
       throw const HotelException('Le montant doit être positif.');
     }
-    if (method == PaymentMethod.loyalty) {
-      throw const HotelException(
-        'Les points de fidélité ne règlent pas un acompte.',
-      );
+    if (method == PaymentMethod.loyalty || method == PaymentMethod.roomCharge) {
+      throw HotelException('${method.label} : moyen refusé pour une note.');
     }
     final ref = _blankToNull(reference);
     if (ref == null &&
@@ -373,14 +395,16 @@ class DriftHotelRepository implements HotelRepository {
   ).watch().map((rows) => rows.map(_fromSummary).toList());
 
   @override
-  Stream<List<ReservationPayment>> watchPayments(String reservationId) {
-    final query = _db.select(_db.reservationPayments)
-      ..where(
-        (p) => p.reservationId.equals(reservationId) & p.deletedAt.isNull(),
-      )
-      ..orderBy([(p) => OrderingTerm.asc(p.createdAt)]);
-    return query.watch().map(
-      (rows) => [
+  Stream<List<ReservationPayment>> watchPayments(String reservationId) =>
+      _paymentsQuery(reservationId).watch().map(_payments);
+
+  SimpleSelectStatement<$ReservationPaymentsTable, ReservationPaymentRow>
+  _paymentsQuery(String reservationId) => _db.select(_db.reservationPayments)
+    ..where((p) => p.reservationId.equals(reservationId) & p.deletedAt.isNull())
+    ..orderBy([(p) => OrderingTerm.asc(p.createdAt)]);
+
+  static List<ReservationPayment> _payments(List<ReservationPaymentRow> rows) =>
+      [
         for (final p in rows)
           ReservationPayment(
             id: p.id,
@@ -389,9 +413,215 @@ class DriftHotelRepository implements HotelRepository {
             reference: p.reference,
             createdAt: p.createdAt,
           ),
+      ];
+
+  // --- Séjour ---------------------------------------------------------------
+
+  @override
+  Future<void> checkIn(String reservationId, GuestRegistration registration) {
+    final fullName = _required(registration.fullName, 'Le nom', 120);
+    final nationality = _required(
+      registration.nationality,
+      'La nationalité',
+      60,
+    );
+    final idNumber = _required(
+      registration.idDocumentNumber,
+      'Le numéro de la pièce d’identité',
+      40,
+    );
+    return _db.transaction(() async {
+      final row = await _reservationRow(reservationId);
+      if (row.status != ReservationStatus.confirmed) {
+        throw HotelException(
+          'Arrivée impossible : réservation '
+          '${row.status.label.toLowerCase()}.',
+        );
+      }
+      final now = _clock.now();
+      if (row.arrivalDate.isAfter(StayPeriod.day(now))) {
+        throw const HotelException(
+          'Arrivée prévue plus tard : modifiez d’abord la date d’arrivée.',
+        );
+      }
+      // Une fiche par réservation : même identifiant sur tous les appareils.
+      final card = GuestRegistrationRow(
+        id: reservationId,
+        reservationId: reservationId,
+        fullName: fullName,
+        nationality: nationality,
+        birthDate: registration.birthDate == null
+            ? null
+            : StayPeriod.day(registration.birthDate!),
+        birthPlace: _blankToNull(registration.birthPlace),
+        profession: _blankToNull(registration.profession),
+        residence: _blankToNull(registration.residence),
+        idDocumentType: registration.idDocumentType,
+        idDocumentNumber: idNumber,
+        comingFrom: _blankToNull(registration.comingFrom),
+        goingTo: _blankToNull(registration.goingTo),
+        createdAt: now,
+        updatedAt: now,
+        originDeviceId: _deviceId,
+      );
+      await _db.into(_db.guestRegistrations).insertOnConflictUpdate(card);
+      await _record(_db.guestRegistrations, card.id, card.toJson());
+      final updated = row.copyWith(
+        status: ReservationStatus.checkedIn,
+        checkedInAt: Value(now),
+        updatedAt: now,
+      );
+      await _db.update(_db.reservations).replace(updated);
+      await _record(_db.reservations, row.id, updated.toJson());
+    });
+  }
+
+  @override
+  Future<void> chargeOrderToRoom(String orderId, String reservationId) =>
+      _db.transaction(() async {
+        final stay = await _reservationRow(reservationId);
+        if (stay.status != ReservationStatus.checkedIn) {
+          throw const HotelException(
+            'Seul un client en séjour peut mettre un ticket sur sa chambre.',
+          );
+        }
+        try {
+          var order = await _settlement.activeOrder(orderId);
+          await _settlement.ensureNoPendingMobileMoney(orderId);
+          final total = await _settlement.payableTotal(orderId);
+          if (order.customerId == null && stay.customerId != null) {
+            // Le client du séjour gagne ses points sur le ticket.
+            order = order.copyWith(
+              customerId: Value(stay.customerId),
+              updatedAt: _clock.now(),
+            );
+            await _db.update(_db.orders).replace(order);
+            await _settlement.recordOrder(order);
+          }
+          await _settlement.settle(
+            order,
+            totalXaf: total,
+            method: PaymentMethod.roomCharge,
+            reference: stay.reference,
+          );
+          final now = _clock.now();
+          final charge = await _db
+              .into(_db.roomCharges)
+              .insertReturning(
+                RoomChargesCompanion.insert(
+                  id: _ids.newId(),
+                  reservationId: reservationId,
+                  orderId: orderId,
+                  amountXaf: total,
+                  createdAt: now,
+                  updatedAt: now,
+                  originDeviceId: _deviceId,
+                ),
+              );
+          await _record(_db.roomCharges, charge.id, charge.toJson());
+        } on PosException catch (e) {
+          throw HotelException(e.message);
+        }
+      });
+
+  @override
+  Future<void> checkOut(String reservationId) => _db.transaction(() async {
+    final folio = await _loadFolio(reservationId);
+    if (folio == null) throw const HotelException('Réservation introuvable.');
+    if (folio.reservation.status != ReservationStatus.checkedIn) {
+      throw const HotelException('Le client n’est pas en séjour.');
+    }
+    if (folio.balanceXaf > 0) {
+      throw HotelException(
+        'Note non soldée : reste ${folio.balanceXaf} FCFA à encaisser.',
+      );
+    }
+    final row = await _reservationRow(reservationId);
+    final now = _clock.now();
+    final updated = row.copyWith(
+      status: ReservationStatus.checkedOut,
+      checkedOutAt: Value(now),
+      updatedAt: now,
+    );
+    await _db.update(_db.reservations).replace(updated);
+    await _record(_db.reservations, row.id, updated.toJson());
+  });
+
+  @override
+  Stream<List<Reservation>> watchInHouse() => _summaries(
+    where: 'r.status = ?',
+    args: [Variable.withString(ReservationStatus.checkedIn.name)],
+  ).watch().map((rows) => rows.map(_fromSummary).toList());
+
+  @override
+  Stream<Folio?> watchFolio(String reservationId) => _db
+      .customSelect(
+        'SELECT 1',
+        readsFrom: {
+          _db.reservations,
+          _db.reservationPayments,
+          _db.roomCharges,
+          _db.guestRegistrations,
+          _db.orders,
+        },
+      )
+      .watch()
+      .asyncMap((_) => _loadFolio(reservationId));
+
+  Future<Folio?> _loadFolio(String reservationId) async {
+    final reservation = await _load(reservationId);
+    if (reservation == null) return null;
+    final c = _db.roomCharges;
+    final charges =
+        await (_db.select(c).join([
+                innerJoin(_db.orders, _db.orders.id.equalsExp(c.orderId)),
+              ])
+              ..where(
+                c.reservationId.equals(reservationId) & c.deletedAt.isNull(),
+              )
+              ..orderBy([OrderingTerm.asc(c.createdAt)]))
+            .get();
+    final payments = _payments(await _paymentsQuery(reservationId).get());
+    final card = await (_db.select(
+      _db.guestRegistrations,
+    )..where((g) => g.reservationId.equals(reservationId))).getSingleOrNull();
+    final n = reservation.stay.nights;
+    return Folio(
+      reservation: reservation,
+      charges: [
+        FolioCharge(
+          label:
+              'Hébergement chambre ${reservation.roomNumber} · $n nuit'
+              '${n > 1 ? 's' : ''} × ${reservation.nightlyRateXaf} FCFA',
+          amountXaf: reservation.lodgingXaf,
+          date: reservation.stay.arrival,
+        ),
+        for (final row in charges)
+          FolioCharge(
+            label: 'Ticket ${row.readTable(_db.orders).ticketNumber}',
+            amountXaf: row.readTable(c).amountXaf,
+            date: row.readTable(c).createdAt,
+            orderId: row.readTable(c).orderId,
+          ),
       ],
+      payments: payments,
+      registration: card == null ? null : _registration(card),
     );
   }
+
+  static GuestRegistration _registration(GuestRegistrationRow g) =>
+      GuestRegistration(
+        fullName: g.fullName,
+        nationality: g.nationality,
+        idDocumentType: g.idDocumentType,
+        idDocumentNumber: g.idDocumentNumber,
+        birthDate: g.birthDate,
+        birthPlace: g.birthPlace,
+        profession: g.profession,
+        residence: g.residence,
+        comingFrom: g.comingFrom,
+        goingTo: g.goingTo,
+      );
 
   // --- Interne --------------------------------------------------------------
 
@@ -568,6 +798,8 @@ class DriftHotelRepository implements HotelRepository {
       notes: r.notes,
       paidXaf: q.read<int>('paid'),
       createdAt: r.createdAt,
+      checkedInAt: r.checkedInAt,
+      checkedOutAt: r.checkedOutAt,
     );
   }
 

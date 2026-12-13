@@ -1,3 +1,4 @@
+import 'package:gestia/features/hotel/domain/folio.dart';
 import 'package:gestia/features/hotel/domain/hotel_enums.dart';
 import 'package:gestia/features/hotel/domain/stay_period.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
@@ -63,6 +64,8 @@ class Reservation {
     this.customerId,
     this.notes,
     this.paidXaf = 0,
+    this.checkedInAt,
+    this.checkedOutAt,
   });
 
   final String id;
@@ -91,6 +94,8 @@ class Reservation {
   /// Acomptes et paiements reçus.
   final int paidXaf;
   final DateTime createdAt;
+  final DateTime? checkedInAt;
+  final DateTime? checkedOutAt;
 
   /// Hébergement dû pour le séjour.
   int get lodgingXaf => nightlyRateXaf * stay.nights;
@@ -193,6 +198,8 @@ abstract interface class HotelRepository {
   Future<Reservation> createReservation(ReservationDraft draft);
 
   /// Modifie une réservation confirmée (dates, chambre, client, tarif).
+  /// Pendant le séjour, seuls le départ (prolongation ou départ anticipé),
+  /// le tarif, les personnes et les remarques changent.
   Future<Reservation> updateReservation(String id, ReservationDraft draft);
 
   /// Annule une réservation confirmée ; le motif va au journal d'audit.
@@ -218,4 +225,23 @@ abstract interface class HotelRepository {
   });
 
   Stream<List<ReservationPayment>> watchPayments(String reservationId);
+
+  // --- Séjour ---------------------------------------------------------------
+
+  /// Arrivée du client : fiche de police, réservation « en séjour ».
+  /// Refusée avant la date d'arrivée.
+  Future<void> checkIn(String reservationId, GuestRegistration registration);
+
+  /// Met un ticket de la caisse sur la note de la chambre : le ticket est
+  /// réglé avec la méthode « Sur la chambre » et rattaché au séjour.
+  Future<void> chargeOrderToRoom(String orderId, String reservationId);
+
+  /// Départ du client ; refusé tant que la note n'est pas soldée.
+  Future<void> checkOut(String reservationId);
+
+  /// Clients en séjour (choix de la chambre depuis la caisse).
+  Stream<List<Reservation>> watchInHouse();
+
+  /// Note du séjour, mise à jour en direct.
+  Stream<Folio?> watchFolio(String reservationId);
 }
