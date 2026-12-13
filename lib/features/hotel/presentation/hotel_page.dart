@@ -10,16 +10,18 @@ import 'package:gestia/features/hotel/presentation/hotel_providers.dart';
 import 'package:gestia/features/hotel/presentation/widgets/reservation_dialog.dart';
 import 'package:gestia/features/hotel/presentation/widgets/reservation_sheet.dart';
 import 'package:gestia/features/hotel/presentation/widgets/room_dialogs.dart';
+import 'package:gestia/features/housekeeping/presentation/housekeeping_tab.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Module hôtel : planning des chambres, réservations et parc de chambres.
+/// Module hôtel : planning des chambres, réservations, ménage et parc de
+/// chambres.
 class HotelPage extends StatelessWidget {
   const HotelPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return const DefaultTabController(
-      length: 3,
+      length: 4,
       child: Column(
         children: [
           TabBar(
@@ -28,12 +30,18 @@ class HotelPage extends StatelessWidget {
             tabs: [
               Tab(text: 'Planning'),
               Tab(text: 'Réservations'),
+              Tab(text: 'Ménage'),
               Tab(text: 'Chambres'),
             ],
           ),
           Expanded(
             child: TabBarView(
-              children: [PlanningTab(), ReservationsTab(), RoomsTab()],
+              children: [
+                PlanningTab(),
+                ReservationsTab(),
+                HousekeepingTab(),
+                RoomsTab(),
+              ],
             ),
           ),
         ],
@@ -108,7 +116,7 @@ class _NoRooms extends StatelessWidget {
         'Créez vos types de chambres et leurs tarifs, puis vos chambres, '
         'dans l’onglet Chambres.',
     action: FilledButton.icon(
-      onPressed: () => DefaultTabController.of(context).animateTo(2),
+      onPressed: () => DefaultTabController.of(context).animateTo(3),
       icon: const Icon(Icons.arrow_forward),
       label: const Text('Configurer les chambres'),
     ),
