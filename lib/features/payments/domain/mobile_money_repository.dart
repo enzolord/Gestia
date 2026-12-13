@@ -33,6 +33,15 @@ abstract interface class MobileMoneyRepository {
   /// références saisies hors ligne.
   Future<ReconciliationReport> reconcile();
 
+  /// Contrôle du gérant sur le téléphone marchand, pour une référence
+  /// saisie hors ligne : [received] la confirme, sinon elle passe refusée
+  /// (le ticket reste signalé). Inscrit au journal d'audit.
+  Future<MobileMoneyTransaction> verifyByHand(
+    String transactionId, {
+    required bool received,
+    String? note,
+  });
+
   Stream<MobileMoneyTransaction?> watchTransaction(String transactionId);
 
   /// Transactions à surveiller : références à vérifier ou refusées.

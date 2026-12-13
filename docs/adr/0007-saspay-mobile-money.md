@@ -19,3 +19,9 @@ Le restaurant utilise l'agrégateur SasPay (https://docs.saspay.me) pour Orange 
 - Chaque appareil qui encaisse en Mobile Money doit recevoir la clé.
 - SasPay recommande de garder la clé côté serveur. Gestia n'ayant pas de serveur, la clé vit sur la caisse ; le risque est réduit par la portée PAYIN, le coffre du système et la possibilité de révoquer la clé depuis le tableau de bord.
 - Linux nécessite `libsecret` (ajouté à la CI).
+
+## Complément : mode manuel
+Chaque appareil choisit son mode d'encaissement (Réseau local › Paiements Mobile Money) : démonstration, manuel ou SasPay.
+- **Manuel** (`ManualMobileMoneyGateway`) : aucune demande au client, aucune vérification automatique. Le client paie par USSD sur le numéro marchand, la caisse saisit la référence du SMS, le ticket est encaissé « à vérifier ».
+- Le gérant contrôle ensuite chaque référence sur les SMS du téléphone marchand (« Reçu » / « Pas reçu », `verifyByHand`). Chaque décision est inscrite au journal d'audit (`mobileMoneyVerified`). « Pas reçu » passe la transaction en refusée et la laisse signalée.
+- Ce contrôle à la main est aussi proposé en mode SasPay pour les références que SasPay ne connaît pas.
