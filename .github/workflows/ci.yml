@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
         with:
           channel: stable
           flutter-version: 3.50.x
@@ -61,7 +61,7 @@ jobs:
       - name: unzip pour flutter-action (absent du runner Windows)
         if: runner.os == 'Windows'
         run: choco install unzip -y --no-progress
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1508160852fb97248640997f7cfb38da241df0ba # v2.9.1
         with:
           channel: stable
           flutter-version: 3.50.x
