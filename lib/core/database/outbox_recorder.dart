@@ -1,0 +1,50 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:gestia/core/database/app_database.dart';
+import 'package:gestia/core/database/tables/system_tables.dart';
+import 'package:gestia/core/time/clock.dart';
+
+/// Inscrit une modification dans le journal de synchronisation.
+///
+/// À appeler dans la même transaction que l'écriture métier.
+class OutboxRecorder {
+  const OutboxRecorder(this._db, this._clock);
+
+  final AppDatabase _db;
+  final Clock _clock;
+
+  Future<void> record({
+    required String table,
+    required String entityId,
+    required SyncOperation operation,
+    required Map<String, Object?> payload,
+  }) {
+    return _db
+        .into(_db.syncOutbox)
+        .insert(
+          SyncOutboxCompanion.insert(
+            entityTable: table,
+            entityId: entityId,
+            operation: operation,
+            payload: jsonEncode(payload),
+            createdAt: _clock.now(),
+          ),
+        );
+  }
+
+  /// Modifications pas encore confirmées par le serveur local.
+  Future<List<OutboxEntry>> pending({int limit = 500}) {
+    return (_db.select(_db.syncOutbox)
+          ..where((t) => t.syncedAt.isNull())
+          ..orderBy([(t) => OrderingTerm.asc(t.seq)])
+          ..limit(limit))
+        .get();
+  }
+
+  Future<void> markSynced(Iterable<int> seqs) {
+    return (_db.update(_db.syncOutbox)..where((t) => t.seq.isIn(seqs))).write(
+      SyncOutboxCompanion(syncedAt: Value(_clock.now())),
+    );
+  }
+}

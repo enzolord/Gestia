@@ -1,0 +1,65 @@
+# Gestia
+
+Caisse (POS) et CRM **offline-first** pour restaurants au Cameroun. Chaque appareil fonctionne sans internet ; les appareils d'un même restaurant se synchronisent sur le réseau local, puis (à venir) avec le cloud.
+
+## Modules V1
+
+| Module | Rôle | État |
+|---|---|---|
+| Caisse | Prise de commande, encaissement (espèces, Mobile Money), tickets | Écran d'espace réservé, calcul des totaux en place |
+| Cuisine | Écran de préparation des lignes de commande | Statuts en place, écran à venir |
+| Stocks | Articles, mouvements, fiches techniques | Schéma en place, écran à venir |
+| Clients + Carte | Fichier clients, fidélité, carte du restaurant | Dépôt clients en place, reste à venir |
+| Personnel | Rôles et codes PIN | Schéma en place, écran à venir |
+
+Les montants sont des entiers en **XAF** (pas de sous-unité).
+
+## Prérequis
+
+- Flutter 3.50 / Dart 3.14
+- Pour Linux : paquets de développement GTK habituels de Flutter ; pour Windows/macOS/Android : toolchains Flutter correspondantes (`flutter doctor`)
+
+## Démarrage
+
+```bash
+flutter pub get
+dart run build_runner build          # génère les fichiers *.g.dart (non versionnés)
+flutter run -d linux                 # ou windows | macos | chrome | <id Android>
+```
+
+Les fichiers `*.g.dart` ne sont pas commités : relancer `build_runner` après un `pub get` ou une modification des tables.
+
+### Web
+
+Le web exige `web/sqlite3.wasm` et `web/drift_worker.js`, issus des versions de GitHub des projets `sqlite3` et `drift` correspondant aux versions de `pubspec.lock`. Téléchargement automatisé en CI : à venir.
+
+## Tests et qualité
+
+```bash
+flutter test
+dart analyze
+dart format .
+```
+
+Lint : `very_good_analysis` avec `strict-casts`, `strict-inference`, `strict-raw-types`.
+
+## Structure
+
+```
+lib/
+  main.dart
+  app/            routeur, shell, thème
+  core/           database, ids, time, device, sync, ui, providers
+  features/<module>/{domain,data,presentation}
+test/             miroir de lib/ ; test/drift = tests de migration générés
+drift_schemas/    instantanés versionnés du schéma
+docs/             documentation
+```
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Base de données](docs/database.md)
+- [Synchronisation](docs/sync.md)
+- Décisions : [ADR 0001](docs/adr/0001-flutter-multiplateforme.md), [0002](docs/adr/0002-sqlite-drift-offline-first.md), [0003](docs/adr/0003-reseau-local-mdns-websocket.md), [0004](docs/adr/0004-identifiants-uuid-v7.md)
+- [Contribuer](CONTRIBUTING.md)
