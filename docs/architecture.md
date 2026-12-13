@@ -18,7 +18,7 @@ presentation  ──►  domain  ◄──  data
 lib/features/<module>/{domain,data,presentation}
 ```
 
-Modules : `pos`, `kitchen`, `inventory`, `customers`, `menu`, `staff` (selon les besoins, certaines couches n'existent pas encore).
+Modules : `pos`, `kitchen`, `inventory`, `customers`, `menu`, `staff`, `hotel` (selon les besoins, certaines couches n'existent pas encore).
 
 `lib/core` : transverse, sans logique métier.
 

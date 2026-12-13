@@ -7,6 +7,8 @@ import 'package:gestia/features/closing/data/closing_tables.dart';
 import 'package:gestia/features/customers/data/customer_tables.dart';
 import 'package:gestia/features/customers/domain/loyalty.dart';
 import 'package:gestia/features/customers/domain/messaging.dart';
+import 'package:gestia/features/hotel/data/hotel_tables.dart';
+import 'package:gestia/features/hotel/domain/hotel_enums.dart';
 import 'package:gestia/features/inventory/data/inventory_tables.dart';
 import 'package:gestia/features/inventory/domain/stock_enums.dart';
 import 'package:gestia/features/invoicing/data/invoice_tables.dart';
@@ -59,13 +61,17 @@ part 'app_database.g.dart';
     CreditNotes,
     ZReports,
     ZReportItems,
+    RoomTypes,
+    Rooms,
+    Reservations,
+    ReservationPayments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 8;
+  static const latestSchemaVersion = 9;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -75,7 +81,11 @@ class AppDatabase extends _$AppDatabase {
     onCreate: (m) async {
       await m.createAll();
       await _createIndexes();
-      for (final sql in [..._appendOnlyTriggers, ..._closingTriggers]) {
+      for (final sql in [
+        ..._appendOnlyTriggers,
+        ..._closingTriggers,
+        ..._hotelTriggers,
+      ]) {
         await customStatement(sql);
       }
     },
@@ -188,9 +198,34 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v9 : Gestia Hôtel, chambres et réservations. Ajouts seulement.
+        from8To9: (m, schema) async {
+          await m.createTable(schema.roomTypes);
+          await m.createTable(schema.rooms);
+          await m.createTable(schema.reservations);
+          await m.createTable(schema.reservationPayments);
+          for (final sql in [..._hotelIndexes, ..._hotelTriggers]) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
+
+  /// Index des chambres et réservations (v9).
+  static const _hotelIndexes = [
+    'CREATE INDEX idx_rooms_type ON rooms (room_type_id)',
+    'CREATE INDEX idx_reservations_room_dates ON reservations (room_id, arrival_date, departure_date)',
+    'CREATE INDEX idx_reservations_customer ON reservations (customer_id)',
+    'CREATE INDEX idx_reservations_reference ON reservations (reference)',
+    'CREATE INDEX idx_reservation_payments_reservation ON reservation_payments (reservation_id)',
+  ];
+
+  /// Acomptes en ajout seul (v9), comme les paiements des tickets.
+  static final List<String> _hotelTriggers = [
+    for (final event in ['UPDATE', 'DELETE'])
+      "CREATE TRIGGER trg_reservation_payments_no_${event.toLowerCase()} BEFORE $event ON reservation_payments BEGIN SELECT RAISE(ABORT, 'reservation_payments : donnée inaltérable'); END",
+  ];
 
   /// Index des avoirs et des clôtures (v8).
   static const _closingIndexes = [
@@ -304,6 +339,7 @@ class AppDatabase extends _$AppDatabase {
       ..._customerIndexes,
       ..._reportingIndexes,
       ..._closingIndexes,
+      ..._hotelIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);

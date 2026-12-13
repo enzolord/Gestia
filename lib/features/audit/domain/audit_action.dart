@@ -22,7 +22,10 @@ enum AuditAction {
 
   /// Paiement Mobile Money saisi hors ligne, reconnu reçu ou non reçu par
   /// le gérant après contrôle sur le téléphone marchand.
-  mobileMoneyVerified('Paiement Mobile Money vérifié à la main');
+  mobileMoneyVerified('Paiement Mobile Money vérifié à la main'),
+
+  /// Réservation d'hôtel annulée (numéro, chambre, acomptes reçus, motif).
+  reservationCancelled('Annulation de réservation');
 
   AuditAction(this.label);
 
