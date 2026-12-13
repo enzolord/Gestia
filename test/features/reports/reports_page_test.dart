@@ -139,4 +139,74 @@ void main() {
 
     await unmount(tester);
   });
+
+  testWidgets('émet un avoir sur une facture, autorisé par un responsable', (
+    tester,
+  ) async {
+    await tester.runAsync(seed);
+    await pumpReports(tester);
+
+    await tester.tap(find.text('Factures'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('invoice-C1-0001')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('invoice-confirm')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('FC1-000001'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('credit-note')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('owner-name')), 'Mme Ngo');
+    await tester.tap(find.byKey(const Key('owner-create')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mme Ngo (Propriétaire)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('credit-add-0')));
+    await tester.enterText(
+      find.byKey(const Key('credit-reason')),
+      'Plat froid',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('credit-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('AC1-000001'), findsOneWidget);
+
+    await tester.tap(find.text('AC1-000001'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('AVOIR N° AC1-000001'), findsWidgets);
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+
+    await unmount(tester);
+  });
+
+  testWidgets('clôture la journée par un rapport Z', (tester) async {
+    final total = await tester.runAsync(seed);
+    await pumpReports(tester);
+
+    await tester.tap(find.text('Clôture Z'));
+    await tester.pumpAndSettle();
+    expect(find.text('Période en cours (rapport X)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('z-close')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('responsible')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Caisse (Caissier)').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('z-counted')), '$total');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('z-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('Clôture ZC1-000001 enregistrée.'), findsOneWidget);
+    expect(find.text('ZC1-000001'), findsOneWidget);
+
+    await tester.tap(find.text('ZC1-000001'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('RAPPORT Z N° ZC1-000001'), findsWidgets);
+    await tester.tap(find.text('Fermer'));
+    await tester.pumpAndSettle();
+
+    await unmount(tester);
+  });
 }

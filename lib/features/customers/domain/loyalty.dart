@@ -11,6 +11,9 @@ enum LoyaltyKind {
 
   /// Correction manuelle ou reprise d'un solde existant.
   adjustment,
+
+  /// Points gagnés repris après un remboursement (avoir).
+  reversal,
 }
 
 /// Règles du programme de fidélité.

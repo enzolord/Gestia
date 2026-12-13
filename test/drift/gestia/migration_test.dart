@@ -283,4 +283,46 @@ void main() {
     );
     await db.close();
   });
+
+  test('v7 -> v8 garde les ventes et fige les tickets clôturés', () async {
+    final schema = await verifier.schemaAt(7);
+    const at = '2026-12-01T10:00:00.000Z';
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO staff_members (id, created_at, updated_at, '
+        "origin_device_id, display_name, role, pin_hash) VALUES ('s1', "
+        "'$at', '$at', 'd1', 'Awa', 'cashier', '!')",
+      )
+      ..execute(
+        'INSERT INTO orders (id, created_at, updated_at, origin_device_id, '
+        'ticket_number, status, type, staff_id, total_xaf, closed_at) '
+        "VALUES ('o1', '$at', '$at', 'd1', 'C1-0001', 'paid', 'dineIn', "
+        "'s1', 5000, '$at')",
+      );
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 8);
+    expect((await db.select(db.orders).get()).single.totalXaf, 5000);
+    // Ticket pas encore clôturé : modifiable.
+    await db.customStatement("UPDATE orders SET total_xaf = 5000");
+    await db.customStatement(
+      'INSERT INTO z_reports (id, created_at, updated_at, origin_device_id, '
+      'series, sequence, number, closed_at, closed_by, net_sales_xaf, '
+      'expected_cash_xaf, counted_cash_xaf, grand_total_xaf, content, '
+      "previous_hash, content_hash) VALUES ('z1', '$at', '$at', 'd1', 'ZC1', "
+      "1, 'ZC1-000001', '$at', 's1', 5000, 5000, 5000, 5000, '{}', '0', 'h')",
+    );
+    await db.customStatement(
+      'INSERT INTO z_report_items (z_report_id, entity_table, entity_id) '
+      "VALUES ('z1', 'orders', 'o1')",
+    );
+    await expectLater(
+      db.customStatement('UPDATE orders SET total_xaf = 1'),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.customStatement('DELETE FROM z_reports'),
+      throwsA(anything),
+    );
+    await db.close();
+  });
 }

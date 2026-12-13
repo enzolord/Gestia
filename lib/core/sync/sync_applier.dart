@@ -56,6 +56,8 @@ Map<String, SyncTable> syncTables(AppDatabase db) => {
     SyncTable(db.auditEntries, AuditEntryRow.fromJson),
     SyncTable(db.businessProfiles, BusinessProfileRow.fromJson),
     SyncTable(db.invoices, InvoiceRow.fromJson),
+    SyncTable(db.creditNotes, CreditNoteRow.fromJson),
+    SyncTable(db.zReports, ZReportRow.fromJson),
   ])
     t.name: t,
 };
@@ -198,7 +200,7 @@ class SyncApplier {
       );
     }
     if (existing != null && _immutable.contains(change.table)) {
-      // Audit et factures : inaltérables partout (déclencheurs SQLite).
+      // Audit, factures, avoirs et Z : inaltérables partout (déclencheurs SQLite).
       return const ApplyResult(ApplyStatus.skipped, reason: 'inaltérable');
     }
     if (existing != null && _sameValues(existing, merged)) {
@@ -259,7 +261,12 @@ class SyncApplier {
   static const _closed = {'paid', 'cancelled'};
 
   /// Tables protégées par des déclencheurs : jamais réécrites.
-  static const _immutable = {'audit_entries', 'invoices'};
+  static const _immutable = {
+    'audit_entries',
+    'invoices',
+    'credit_notes',
+    'z_reports',
+  };
 
   Future<_Verdict?> _guard(
     String table,

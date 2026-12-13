@@ -8,14 +8,17 @@ enum AuditAction {
   /// Réduction accordée sur un ticket (points de fidélité en V1).
   discountGranted('Remise accordée'),
 
-  /// Remboursement d'un paiement. Réservé au futur module d'avoirs.
-  refund('Remboursement'),
+  /// Avoir émis : remboursement d'une facture (numéro, moyen, montant).
+  refund('Avoir et remboursement'),
 
   /// Facture émise (numéro et empreinte du contenu).
   invoiceIssued('Facture émise'),
 
   /// Identité fiscale de l'établissement modifiée.
-  businessProfileChanged('Identité fiscale modifiée');
+  businessProfileChanged('Identité fiscale modifiée'),
+
+  /// Rapport Z de clôture (numéro, totaux, écart de caisse).
+  zReportClosed('Clôture Z');
 
   AuditAction(this.label);
 

@@ -93,6 +93,42 @@ class LoyaltyLedger {
     return program.discountXaf(points);
   }
 
+  /// Reprend les points gagnés sur un ticket remboursé (avoir) : ceux que
+  /// rapporte [refundedXaf], sans jamais reprendre plus que ce que le ticket
+  /// a rapporté. Renvoie le nombre de points repris.
+  Future<int> reverseForOrder({
+    required String customerId,
+    required String orderId,
+    required int refundedXaf,
+    String? note,
+  }) async {
+    final t = _db.loyaltyTransactions;
+    final sum = t.points.sum();
+    final net =
+        await (_db.selectOnly(t)
+              ..addColumns([sum])
+              ..where(
+                t.orderId.equals(orderId) &
+                    t.deletedAt.isNull() &
+                    t.kind.isIn([
+                      LoyaltyKind.earn.name,
+                      LoyaltyKind.reversal.name,
+                    ]),
+              ))
+            .map((r) => r.read(sum) ?? 0)
+            .getSingle();
+    final points = program.pointsEarned(refundedXaf).clamp(0, net);
+    if (points == 0) return 0;
+    await _add(
+      customerId: customerId,
+      orderId: orderId,
+      kind: LoyaltyKind.reversal,
+      points: -points,
+      note: note,
+    );
+    return points;
+  }
+
   Future<LoyaltyTransactionRow> _add({
     required String customerId,
     required LoyaltyKind kind,

@@ -28,4 +28,7 @@ enum StockMovementReason {
 
   /// Écart constaté lors d'un inventaire (coulage non expliqué).
   inventory,
+
+  /// Retour en stock d'articles remboursés par un avoir.
+  returned,
 }
