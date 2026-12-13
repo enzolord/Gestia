@@ -4,6 +4,7 @@ import 'package:gestia/core/database/outbox_recorder.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/core/ids/id_generator.dart';
 import 'package:gestia/core/time/clock.dart';
+import 'package:gestia/features/audit/domain/audit_action.dart';
 import 'package:gestia/features/pos/data/order_settlement.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/order_totals.dart';
@@ -388,7 +389,7 @@ class DriftPosRepository implements PosRepository {
   }
 
   @override
-  Future<void> cancel(String orderId) {
+  Future<void> cancel(String orderId, {String? reason}) {
     return _db.transaction(() async {
       final order = await _settlement.activeOrder(orderId);
       await _settlement.ensureNoPendingMobileMoney(orderId);
@@ -407,6 +408,20 @@ class DriftPosRepository implements PosRepository {
       );
       await _db.update(_db.orders).replace(cancelled);
       await _recordOrder(cancelled);
+      await _settlement.audit.record(
+        AuditAction.orderCancelled,
+        entityTable: _db.orders.actualTableName,
+        entityId: order.id,
+        staffId: order.staffId,
+        amountXaf: OrderTotals.totalXaf(
+          lines.map(
+            (l) =>
+                PricedLine(unitPriceXaf: l.unitPriceXaf, quantity: l.quantity),
+          ),
+        ),
+        reason: reason,
+        details: {'ticketNumber': order.ticketNumber, 'lines': lines.length},
+      );
     });
   }
 

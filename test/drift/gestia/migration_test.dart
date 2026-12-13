@@ -248,4 +248,39 @@ void main() {
       },
     );
   });
+
+  test('v6 -> v7 garde les ventes et rend audit et factures inaltérables', () async {
+    final schema = await verifier.schemaAt(6);
+    const at = '2026-12-01T10:00:00.000Z';
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO staff_members (id, created_at, updated_at, '
+        "origin_device_id, display_name, role, pin_hash) VALUES ('s1', "
+        "'$at', '$at', 'd1', 'Awa', 'cashier', '!')",
+      )
+      ..execute(
+        'INSERT INTO orders (id, created_at, updated_at, origin_device_id, '
+        'ticket_number, status, type, staff_id, total_xaf, closed_at) '
+        "VALUES ('o1', '$at', '$at', 'd1', 'C1-0001', 'paid', 'dineIn', "
+        "'s1', 5000, '$at')",
+      );
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 7);
+    final orders = await db.select(db.orders).get();
+    expect(orders.single.ticketNumber, 'C1-0001');
+    await db.customStatement(
+      'INSERT INTO audit_entries (id, created_at, updated_at, '
+      'origin_device_id, sequence, action, details, previous_hash, hash) '
+      "VALUES ('a1', '$at', '$at', 'd1', 1, 'orderCancelled', '{}', '0', 'h')",
+    );
+    await expectLater(
+      db.customStatement("UPDATE audit_entries SET hash = 'x'"),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.customStatement('DELETE FROM audit_entries'),
+      throwsA(anything),
+    );
+    await db.close();
+  });
 }

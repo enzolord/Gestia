@@ -14,7 +14,8 @@ enum AppDestination {
     Icons.soup_kitchen_outlined,
   ),
   inventory('/stocks', 'Stocks', Icons.inventory_2, Icons.inventory_2_outlined),
-  customers('/clients', 'Clients', Icons.people, Icons.people_outline);
+  customers('/clients', 'Clients', Icons.people, Icons.people_outline),
+  reports('/rapports', 'Rapports', Icons.insights, Icons.insights_outlined);
 
   AppDestination(this.path, this.label, this.icon, this.outlinedIcon);
 

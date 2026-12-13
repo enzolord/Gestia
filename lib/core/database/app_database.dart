@@ -1,11 +1,16 @@
 import 'package:drift/drift.dart';
 import 'package:gestia/core/database/app_database.steps.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
+import 'package:gestia/features/audit/data/audit_tables.dart';
+import 'package:gestia/features/audit/domain/audit_action.dart';
 import 'package:gestia/features/customers/data/customer_tables.dart';
 import 'package:gestia/features/customers/domain/loyalty.dart';
 import 'package:gestia/features/customers/domain/messaging.dart';
 import 'package:gestia/features/inventory/data/inventory_tables.dart';
 import 'package:gestia/features/inventory/domain/stock_enums.dart';
+import 'package:gestia/features/invoicing/data/invoice_tables.dart';
+import 'package:gestia/features/invoicing/domain/e_invoicing.dart';
+import 'package:gestia/features/invoicing/domain/tax_regime.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
 import 'package:gestia/features/menu/data/menu_tables.dart';
 import 'package:gestia/features/payments/data/mobile_money_tables.dart';
@@ -46,13 +51,17 @@ part 'app_database.g.dart';
     InventoryCountLines,
     LoyaltyTransactions,
     OutboundMessages,
+    AuditEntries,
+    BusinessProfiles,
+    Invoices,
+    EInvoiceSubmissions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 6;
+  static const latestSchemaVersion = 7;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -62,6 +71,9 @@ class AppDatabase extends _$AppDatabase {
     onCreate: (m) async {
       await m.createAll();
       await _createIndexes();
+      for (final sql in _appendOnlyTriggers) {
+        await customStatement(sql);
+      }
     },
     onUpgrade: (m, from, to) async {
       // Les clés étrangères sont désactivées pendant la migration (procédure
@@ -150,9 +162,38 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v7 : journal d'audit chaîné, identité fiscale, factures et file
+        // de transmission DGI. Ajouts seulement, plus des déclencheurs qui
+        // interdisent de modifier ou supprimer audit et factures.
+        from6To7: (m, schema) async {
+          await m.createTable(schema.auditEntries);
+          await m.createTable(schema.businessProfiles);
+          await m.createTable(schema.invoices);
+          await m.createTable(schema.eInvoiceSubmissions);
+          for (final sql in [..._reportingIndexes, ..._appendOnlyTriggers]) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
+
+  /// Index du journal d'audit, des factures et des rapports (v7).
+  static const _reportingIndexes = [
+    'CREATE UNIQUE INDEX idx_audit_device_seq ON audit_entries (origin_device_id, sequence)',
+    'CREATE INDEX idx_audit_created ON audit_entries (created_at)',
+    'CREATE UNIQUE INDEX idx_invoices_series_seq ON invoices (series, sequence)',
+    'CREATE INDEX idx_invoices_order ON invoices (order_id)',
+    'CREATE INDEX idx_orders_closed_at ON orders (closed_at)',
+  ];
+
+  /// Inaltérabilité (v7) : SQLite refuse toute modification ou suppression
+  /// d'une entrée d'audit ou d'une facture, quel que soit le code appelant.
+  static final List<String> _appendOnlyTriggers = [
+    for (final table in ['audit_entries', 'invoices'])
+      for (final event in ['UPDATE', 'DELETE'])
+        "CREATE TRIGGER trg_${table}_no_${event.toLowerCase()} BEFORE $event ON $table BEGIN SELECT RAISE(ABORT, '$table : donnée inaltérable'); END",
+  ];
 
   /// Reprise des soldes v5 dans le journal. L'identifiant est dérivé du
   /// client : chaque appareil produit la même écriture, sans doublon une
@@ -195,6 +236,7 @@ class AppDatabase extends _$AppDatabase {
       ..._mobileMoneyIndexes,
       ..._inventoryIndexes,
       ..._customerIndexes,
+      ..._reportingIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);

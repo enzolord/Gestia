@@ -11,6 +11,7 @@ Caisse (POS) et CRM **offline-first** pour restaurants au Cameroun. Chaque appar
 | Stocks | Articles, mouvements, fiches techniques | Schéma en place, écran à venir |
 | Clients + Carte | Fichier clients, fidélité, carte du restaurant | Fichier clients, fidélité et messagerie (fournisseur factice) livrés ; carte à venir |
 | Personnel | Rôles et codes PIN | Schéma en place, écran à venir |
+| Rapports | Tableau de bord du propriétaire, factures, journal d'audit | Rapports par jour, article, paiement, employé et annulations ; factures conformes (numérotation continue, TVA 19,25 %, PDF et ticket thermique, file DGI) ; journal d'audit chaîné SHA-256 ; suivi à distance (cloud simulé). Voir ADR 0006 |
 
 Les montants sont des entiers en **XAF** (pas de sous-unité).
 

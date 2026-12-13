@@ -1,8 +1,8 @@
 # Base de données
 
-SQLite locale sur chaque appareil, via drift. Schéma **v6** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
+SQLite locale sur chaque appareil, via drift. Schéma **v7** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
 
-## Tables (v6)
+## Tables (v7)
 
 | Table | Module | Rôle |
 |---|---|---|
@@ -24,6 +24,10 @@ SQLite locale sur chaque appareil, via drift. Schéma **v6** (`AppDatabase.lates
 | `inventory_counts` | inventory | Inventaires physiques (v5) |
 | `inventory_count_lines` | inventory | Stock théorique figé et stock compté par ingrédient (v5) |
 | `loyalty_transactions` | customers | Journal des points en ajout seul : `kind` (`earn`, `redeem`, `adjustment`), `points` signés, ticket lié (v6) |
+| `audit_entries` | audit | Journal d'audit en ajout seul (v7) : `sequence` continue et chaîne SHA-256 (`previous_hash`, `hash`) par appareil, action, montant, motif, détails JSON. Modification et suppression refusées par déclencheurs |
+| `business_profiles` | invoicing | Identité légale (v7), ligne `main` : raison sociale, NIU, RCCM, adresse, régime fiscal (`flat`, `simplified`, `real`) |
+| `invoices` | invoicing | Factures (v7) : série d'appareil + séquence continue (`FC1-000001`), ticket, totaux HT / TVA / TTC, contenu figé (JSON canonique) scellé par `content_hash` chaîné. Modification et suppression refusées par déclencheurs |
+| `e_invoice_submissions` | invoicing | File de transmission DGI propre à l'appareil, **jamais synchronisée** (v7) : statut, essais, référence plateforme |
 | `outbound_messages` | customers | File SMS / WhatsApp propre à l'appareil, **jamais synchronisée** : canal, finalité (`transactional`, `marketing`), statut, essais (v6) |
 
 ## Conventions
@@ -36,6 +40,7 @@ SQLite locale sur chaque appareil, via drift. Schéma **v6** (`AppDatabase.lates
 - **Stock** : la quantité = somme des `stock_movements.delta`. Pas de compteur partagé, donc pas de conflit. L'encaissement d'un ticket (espèces ou Mobile Money) déduit fiche technique × quantité vendue (mouvements `sale`, une seule fois par ticket). Un inventaire fige le stock théorique, enregistre le compté et corrige l'écart par un mouvement `inventory` : l'écart non expliqué est le coulage.
 - **Fidélité** : le solde = somme de `loyalty_transactions.points`. 1 point par tranche de 100 FCFA payés, 1 point = 2 FCFA, utilisable dès 50 points (`LoyaltyProgram`). Les points utilisés sont enregistrés comme un paiement `loyalty` du ticket (la somme des paiements reste égale au total) et ne rapportent pas de points.
 - **Données personnelles** : un message `marketing` exige `customers.marketingConsent` ; la date du consentement est conservée. Les messages ne quittent pas l'appareil qui les a créés.
+- **Inaltérabilité** : `audit_entries` et `invoices` sont protégées par des déclencheurs `BEFORE UPDATE/DELETE` (`RAISE(ABORT)`) ; la synchro ne réécrit jamais une ligne existante de ces tables. Voir ADR 0006.
 - **Clés étrangères** activées (`PRAGMA foreign_keys = ON` à l'ouverture).
 - Énumérations stockées par nom (`textEnum`).
 
@@ -49,10 +54,11 @@ SQLite locale sur chaque appareil, via drift. Schéma **v6** (`AppDatabase.lates
 | v4 | Table `mobile_money_transactions` et index `idx_momo_tx_order`, `idx_momo_tx_status` |
 | v5 | Stocks : `stock_items.unit_cost_xaf`, `stock_movements.inventory_count_id` et `note`, tables `inventory_counts` et `inventory_count_lines`, index `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`. Ajouts seulement |
 | v6 | Clients et fidélité : `customers.marketing_consent` et `consent_updated_at`, tables `loyalty_transactions` et `outbound_messages`, index `idx_orders_customer`, `idx_loyalty_customer`, `idx_loyalty_order`, `idx_messages_status`. Les soldes `customers.loyalty_points` non nuls sont repris en écritures `adjustment` d'identifiant `v6-<client>` (identique sur chaque appareil). Ajouts seulement |
+| v7 | Audit, facturation et rapports : tables `audit_entries`, `business_profiles`, `invoices`, `e_invoice_submissions`, index `idx_audit_device_seq` (unique), `idx_audit_created`, `idx_invoices_series_seq` (unique), `idx_invoices_order`, `idx_orders_closed_at`, déclencheurs `trg_audit_entries_no_update/delete`, `trg_invoices_no_update/delete`. Ajouts seulement |
 
 ## Index
 
-`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`), `idx_momo_tx_order`, `idx_momo_tx_status`, `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`, `idx_orders_customer`, `idx_loyalty_customer`, `idx_loyalty_order`, `idx_messages_status`. Créés dans `onCreate` via `_createIndexes`.
+`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`), `idx_momo_tx_order`, `idx_momo_tx_status`, `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`, `idx_orders_customer`, `idx_loyalty_customer`, `idx_loyalty_order`, `idx_messages_status`, `idx_audit_device_seq`, `idx_audit_created`, `idx_invoices_series_seq`, `idx_invoices_order`, `idx_orders_closed_at`. Créés dans `onCreate` via `_createIndexes`.
 
 ## Modifier le schéma
 
