@@ -96,4 +96,50 @@ class StaffDirectory {
       return row;
     });
   }
+
+  /// Ajoute un membre du personnel sans PIN (femme de chambre, valet...)
+  /// tant que le module Personnel n'existe pas. Le nom doit être unique
+  /// parmi les comptes actifs de ce rôle.
+  Future<StaffMemberRow> createMember(String displayName, StaffRole role) {
+    final name = displayName.trim();
+    if (name.isEmpty) {
+      throw const AuthorizationException('Indiquez le nom.');
+    }
+    if (role == StaffRole.owner) return createOwner(name);
+    return _db.transaction(() async {
+      final existing =
+          await (_db.select(_db.staffMembers)..where(
+                (s) =>
+                    s.deletedAt.isNull() &
+                    s.isActive &
+                    s.role.equals(role.name) &
+                    s.displayName.equals(name),
+              ))
+              .get();
+      if (existing.isNotEmpty) {
+        throw AuthorizationException('$name existe déjà.');
+      }
+      final now = _clock.now();
+      final row = await _db
+          .into(_db.staffMembers)
+          .insertReturning(
+            StaffMembersCompanion.insert(
+              id: _ids.newId(),
+              displayName: name,
+              role: role,
+              pinHash: '!',
+              createdAt: now,
+              updatedAt: now,
+              originDeviceId: _deviceId,
+            ),
+          );
+      await OutboxRecorder(_db, _clock).record(
+        table: _db.staffMembers.actualTableName,
+        entityId: row.id,
+        operation: SyncOperation.upsert,
+        payload: row.toJson(),
+      );
+      return row;
+    });
+  }
 }

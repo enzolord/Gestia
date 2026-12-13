@@ -11,7 +11,7 @@ Caisse (POS) et CRM **offline-first** pour restaurants au Cameroun. Chaque appar
 | Stocks | Articles, mouvements, fiches techniques | Schéma en place, écran à venir |
 | Clients + Carte | Fichier clients, fidélité, carte du restaurant | Fichier clients, fidélité et messagerie (fournisseur factice) livrés ; carte à venir |
 | Personnel | Rôles et codes PIN | Schéma en place, écran à venir |
-| Hôtel | Gestia Hôtel : chambres, planning, réservations, arrivées et départs, note unique, ménage | Chambres et tarifs, planning sur 14 nuits, réservations avec acomptes et blocage de la surréservation (ADR 0008) ; arrivée / départ, note unique et ménage à venir |
+| Hôtel | Gestia Hôtel : chambres, planning, réservations, arrivées et départs, note unique, ménage | Chambres et tarifs, planning sur 14 nuits, réservations avec acomptes et blocage de la surréservation (ADR 0008) ; ménage et état des chambres, tâches sur téléphone (ADR 0009) ; arrivée / départ et note unique à venir |
 | Rapports | Tableau de bord du propriétaire, factures et avoirs, clôture Z, journal d'audit | Rapports par jour, article, paiement, employé et annulations ; factures conformes (numérotation continue, TVA 19,25 %, PDF et ticket thermique, file DGI) ; avoirs numérotés liés à la facture (remboursement espèces ou Mobile Money, retour en stock, reprise des points) ; rapport Z de clôture séquentiel et inaltérable avec comptage de caisse ; journal d'audit chaîné SHA-256 ; suivi à distance (cloud simulé). Voir ADR 0006 et 0007 |
 
 Les montants sont des entiers en **XAF** (pas de sous-unité).
@@ -63,5 +63,5 @@ docs/             documentation
 - [Architecture](docs/architecture.md)
 - [Base de données](docs/database.md)
 - [Synchronisation](docs/sync.md)
-- Décisions : [ADR 0001](docs/adr/0001-flutter-multiplateforme.md), [0002](docs/adr/0002-sqlite-drift-offline-first.md), [0003](docs/adr/0003-reseau-local-mdns-websocket.md), [0004](docs/adr/0004-identifiants-uuid-v7.md), [0008](docs/adr/0008-gestia-hotel.md)
+- Décisions : [ADR 0001](docs/adr/0001-flutter-multiplateforme.md), [0002](docs/adr/0002-sqlite-drift-offline-first.md), [0003](docs/adr/0003-reseau-local-mdns-websocket.md), [0004](docs/adr/0004-identifiants-uuid-v7.md), [0008](docs/adr/0008-gestia-hotel.md), [0009](docs/adr/0009-menage-etat-des-chambres.md)
 - [Contribuer](CONTRIBUTING.md)

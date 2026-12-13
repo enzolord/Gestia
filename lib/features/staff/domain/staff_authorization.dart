@@ -23,6 +23,18 @@ abstract final class StaffPermissions {
     StaffRole.manager,
     StaffRole.cashier,
   };
+
+  /// Mise hors service d'une chambre et remise en service : responsables.
+  static const Set<StaffRole> roomOutOfService = {
+    StaffRole.owner,
+    StaffRole.manager,
+  };
+
+  /// Personnel à qui confier une tâche de ménage.
+  static const Set<StaffRole> housekeeping = {
+    StaffRole.housekeeper,
+    StaffRole.manager,
+  };
 }
 
 /// Libellés des rôles.
@@ -33,5 +45,6 @@ extension StaffRoleLabel on StaffRole {
     StaffRole.cashier => 'Caissier',
     StaffRole.waiter => 'Serveur',
     StaffRole.cook => 'Cuisinier',
+    StaffRole.housekeeper => 'Ménage',
   };
 }

@@ -12,10 +12,18 @@ import 'package:gestia/features/pos/domain/order_enums.dart';
 /// Table synchronisée : lecture et écriture génériques à partir du JSON
 /// produit par drift (`toJson`).
 class SyncTable<D extends DataClass> {
-  SyncTable(this.table, this.fromJson);
+  SyncTable(this.table, this._fromJson);
 
   final TableInfo<Table, D> table;
-  final D Function(Map<String, dynamic> json) fromJson;
+  final D Function(Map<String, dynamic> json, {ValueSerializer? serializer})
+  _fromJson;
+
+  /// Ligne lue depuis le JSON reçu. Les dates reviennent en UTC, comme
+  /// celles écrites sur place : stockées en texte ISO-8601, elles restent
+  /// ainsi comparables (`day = ?`, plages de dates) quel que soit le
+  /// fuseau de l'appareil.
+  D fromJson(Map<String, dynamic> json) =>
+      _fromJson(json, serializer: const UtcValueSerializer());
 
   String get name => table.actualTableName;
 
@@ -32,6 +40,23 @@ class SyncTable<D extends DataClass> {
 
   Future<void> write(AppDatabase db, D row) =>
       db.into(table).insertOnConflictUpdate(row as Insertable<D>);
+}
+
+/// Sérialiseur par défaut de drift, mais qui rend les dates en UTC (le
+/// défaut les rend à l'heure locale de l'appareil).
+class UtcValueSerializer extends ValueSerializer {
+  const UtcValueSerializer();
+
+  static const _defaults = ValueSerializer.defaults();
+
+  @override
+  T fromJson<T>(dynamic json) {
+    final value = _defaults.fromJson<T>(json);
+    return value is DateTime ? value.toUtc() as T : value;
+  }
+
+  @override
+  dynamic toJson<T>(T value) => _defaults.toJson<T>(value);
 }
 
 /// Tables échangées sur le réseau local. Les réglages propres à l'appareil
@@ -63,6 +88,8 @@ Map<String, SyncTable> syncTables(AppDatabase db) => {
     SyncTable(db.rooms, RoomRow.fromJson),
     SyncTable(db.reservations, ReservationRow.fromJson),
     SyncTable(db.reservationPayments, ReservationPaymentRow.fromJson),
+    SyncTable(db.roomStatuses, RoomStatusRow.fromJson),
+    SyncTable(db.housekeepingTasks, HousekeepingTaskRow.fromJson),
   ])
     t.name: t,
 };
