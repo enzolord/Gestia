@@ -4,6 +4,8 @@ import 'package:gestia/core/database/outbox_recorder.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/core/ids/id_generator.dart';
 import 'package:gestia/core/time/clock.dart';
+import 'package:gestia/features/audit/data/audit_log.dart';
+import 'package:gestia/features/audit/domain/audit_action.dart';
 import 'package:gestia/features/customers/data/loyalty_ledger.dart';
 import 'package:gestia/features/inventory/data/stock_ledger.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
@@ -33,6 +35,13 @@ class OrderSettlement {
   OutboxRecorder get _outbox => OutboxRecorder(_db, _clock);
 
   late final _stock = StockLedger(
+    db: _db,
+    ids: _ids,
+    clock: _clock,
+    deviceId: _deviceId,
+  );
+
+  late final audit = AuditLog(
     db: _db,
     ids: _ids,
     clock: _clock,
@@ -181,6 +190,19 @@ class OrderSettlement {
         amountXaf: discountXaf,
         reference: '$redeemPoints pts',
         now: now,
+      );
+      await audit.record(
+        AuditAction.discountGranted,
+        entityTable: _db.orders.actualTableName,
+        entityId: order.id,
+        staffId: order.staffId,
+        amountXaf: discountXaf,
+        reason: 'Points de fidélité',
+        details: {
+          'ticketNumber': order.ticketNumber,
+          'points': redeemPoints,
+          'customerId': customerId,
+        },
       );
     }
     final dueXaf = totalXaf - discountXaf;

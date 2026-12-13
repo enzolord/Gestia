@@ -53,6 +53,9 @@ Map<String, SyncTable> syncTables(AppDatabase db) => {
     SyncTable(db.inventoryCounts, InventoryCountRow.fromJson),
     SyncTable(db.inventoryCountLines, InventoryCountLineRow.fromJson),
     SyncTable(db.loyaltyTransactions, LoyaltyTransactionRow.fromJson),
+    SyncTable(db.auditEntries, AuditEntryRow.fromJson),
+    SyncTable(db.businessProfiles, BusinessProfileRow.fromJson),
+    SyncTable(db.invoices, InvoiceRow.fromJson),
   ])
     t.name: t,
 };
@@ -194,6 +197,10 @@ class SyncApplier {
         reason: 'données invalides',
       );
     }
+    if (existing != null && _immutable.contains(change.table)) {
+      // Audit et factures : inaltérables partout (déclencheurs SQLite).
+      return const ApplyResult(ApplyStatus.skipped, reason: 'inaltérable');
+    }
     if (existing != null && _sameValues(existing, merged)) {
       return const ApplyResult(ApplyStatus.skipped, reason: 'déjà à jour');
     }
@@ -250,6 +257,9 @@ class SyncApplier {
   // --- Règles anti-fraude (caisse serveur) --------------------------------
 
   static const _closed = {'paid', 'cancelled'};
+
+  /// Tables protégées par des déclencheurs : jamais réécrites.
+  static const _immutable = {'audit_entries', 'invoices'};
 
   Future<_Verdict?> _guard(
     String table,

@@ -83,6 +83,7 @@ abstract interface class PosRepository {
     int redeemPoints = 0,
   });
 
-  /// Annule un ticket dont rien n'est encore parti en cuisine.
-  Future<void> cancel(String orderId);
+  /// Annule un ticket dont rien n'est encore parti en cuisine. L'annulation
+  /// est inscrite au journal d'audit avec son [reason] éventuel.
+  Future<void> cancel(String orderId, {String? reason});
 }
