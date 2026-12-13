@@ -4,6 +4,7 @@ import 'package:gestia/core/database/outbox_recorder.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/core/ids/id_generator.dart';
 import 'package:gestia/core/time/clock.dart';
+import 'package:gestia/features/customers/data/loyalty_ledger.dart';
 import 'package:gestia/features/inventory/data/stock_ledger.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
 import 'package:gestia/features/payments/domain/mobile_money.dart';
@@ -32,6 +33,13 @@ class OrderSettlement {
   OutboxRecorder get _outbox => OutboxRecorder(_db, _clock);
 
   late final _stock = StockLedger(
+    db: _db,
+    ids: _ids,
+    clock: _clock,
+    deviceId: _deviceId,
+  );
+
+  late final loyalty = LoyaltyLedger(
     db: _db,
     ids: _ids,
     clock: _clock,
@@ -139,41 +147,52 @@ class OrderSettlement {
     return pending.length;
   }
 
-  /// Encaisse le ticket : envoie les lignes restantes, enregistre le
-  /// paiement de [totalXaf], clôt le ticket puis déduit du stock les
-  /// ingrédients des fiches techniques. Renvoie le paiement créé
-  /// (`null` pour un ticket à 0 FCFA).
+  /// Encaisse le ticket : envoie les lignes restantes, débite les
+  /// [redeemPoints] points de fidélité utilisés (paiement `loyalty`),
+  /// enregistre le paiement du reste, clôt le ticket, crédite les points
+  /// gagnés puis déduit du stock les ingrédients des fiches techniques.
+  /// Renvoie le paiement principal créé (`null` s'il ne reste rien à payer).
   Future<PaymentRow?> settle(
     OrderRow order, {
     required int totalXaf,
     required PaymentMethod method,
     String? reference,
+    int redeemPoints = 0,
   }) async {
     final now = _clock.now();
     await sendPendingLines(order, now);
-    PaymentRow? payment;
-    if (totalXaf > 0) {
-      payment = await _db
-          .into(_db.payments)
-          .insertReturning(
-            PaymentsCompanion.insert(
-              id: _ids.newId(),
-              orderId: order.id,
-              method: method,
-              amountXaf: totalXaf,
-              reference: Value(reference),
-              createdAt: now,
-              updatedAt: now,
-              originDeviceId: _deviceId,
-            ),
-          );
-      await _outbox.record(
-        table: _db.payments.actualTableName,
-        entityId: payment.id,
-        operation: SyncOperation.upsert,
-        payload: payment.toJson(),
+    final customerId = order.customerId;
+    var discountXaf = 0;
+    if (redeemPoints > 0) {
+      if (customerId == null) {
+        throw const PosException(
+          'Associez un client pour utiliser des points.',
+        );
+      }
+      discountXaf = await loyalty.redeemOnOrder(
+        customerId: customerId,
+        orderId: order.id,
+        points: redeemPoints,
+        totalXaf: totalXaf,
+      );
+      await _insertPayment(
+        order.id,
+        method: PaymentMethod.loyalty,
+        amountXaf: discountXaf,
+        reference: '$redeemPoints pts',
+        now: now,
       );
     }
+    final dueXaf = totalXaf - discountXaf;
+    final payment = dueXaf > 0
+        ? await _insertPayment(
+            order.id,
+            method: method,
+            amountXaf: dueXaf,
+            reference: reference,
+            now: now,
+          )
+        : null;
     final current = (await findOrder(order.id))!;
     final paid = current.copyWith(
       status: OrderStatus.paid,
@@ -183,8 +202,45 @@ class OrderSettlement {
     );
     await _db.update(_db.orders).replace(paid);
     await recordOrder(paid);
+    if (customerId != null) {
+      await loyalty.earnForOrder(
+        customerId: customerId,
+        orderId: order.id,
+        paidXaf: dueXaf,
+      );
+    }
     // Consommation théorique (fiches techniques), base du suivi du coulage.
     await _stock.consumeOrder(order.id);
+    return payment;
+  }
+
+  Future<PaymentRow> _insertPayment(
+    String orderId, {
+    required PaymentMethod method,
+    required int amountXaf,
+    required DateTime now,
+    String? reference,
+  }) async {
+    final payment = await _db
+        .into(_db.payments)
+        .insertReturning(
+          PaymentsCompanion.insert(
+            id: _ids.newId(),
+            orderId: orderId,
+            method: method,
+            amountXaf: amountXaf,
+            reference: Value(reference),
+            createdAt: now,
+            updatedAt: now,
+            originDeviceId: _deviceId,
+          ),
+        );
+    await _outbox.record(
+      table: _db.payments.actualTableName,
+      entityId: payment.id,
+      operation: SyncOperation.upsert,
+      payload: payment.toJson(),
+    );
     return payment;
   }
 

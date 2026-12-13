@@ -80,6 +80,22 @@ class PosOrderLine {
       PricedLine(unitPriceXaf: unitPriceXaf, quantity: quantity);
 }
 
+/// Client associé à un ticket, avec son solde de points.
+@immutable
+class PosCustomer {
+  const PosCustomer({
+    required this.id,
+    required this.name,
+    required this.loyaltyPoints,
+    this.phone,
+  });
+
+  final String id;
+  final String name;
+  final String? phone;
+  final int loyaltyPoints;
+}
+
 /// Ticket de caisse en cours ou clos.
 @immutable
 class PosOrder {
@@ -91,6 +107,7 @@ class PosOrder {
     required this.lines,
     this.tableLabel,
     this.paidXaf = 0,
+    this.customer,
   });
 
   final String id;
@@ -100,6 +117,7 @@ class PosOrder {
   final String? tableLabel;
   final List<PosOrderLine> lines;
   final int paidXaf;
+  final PosCustomer? customer;
 
   int get totalXaf => OrderTotals.totalXaf(lines.map((l) => l.priced));
 

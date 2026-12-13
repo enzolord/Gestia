@@ -24,7 +24,9 @@ void main() {
     return ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
-        customersProvider.overrideWith((ref) => Stream.value(customers)),
+        customerSearchProvider.overrideWith(
+          (ref, query) => Stream.value(customers),
+        ),
       ],
       child: const GestiaApp(),
     );
@@ -60,7 +62,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Awa Ngono'), findsOneWidget);
-    expect(find.text('+237690000000'), findsOneWidget);
+    expect(find.textContaining('+237 6 90 00 00 00'), findsOneWidget);
 
     await unmount(tester);
   });

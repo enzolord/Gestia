@@ -115,6 +115,8 @@ class DriftPosRepository implements PosRepository {
     _db.orderLines,
     _db.payments,
     _db.diningTables,
+    _db.customers,
+    _db.loyaltyTransactions,
   ];
 
   /// Émet une première valeur, puis à chaque écriture dans [tables].
@@ -164,6 +166,7 @@ class DriftPosRepository implements PosRepository {
             .map((r) => r.read(paid) ?? 0)
             .getSingle();
     return PosOrder(
+      customer: await _customer(row.customerId),
       id: row.id,
       ticketNumber: row.ticketNumber,
       status: row.status,
@@ -183,6 +186,20 @@ class DriftPosRepository implements PosRepository {
             sentToKitchenAt: l.sentToKitchenAt,
           ),
       ],
+    );
+  }
+
+  Future<PosCustomer?> _customer(String? id) async {
+    if (id == null) return null;
+    final c = await (_db.select(
+      _db.customers,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (c == null) return null;
+    return PosCustomer(
+      id: c.id,
+      name: c.fullName,
+      phone: c.phone,
+      loyaltyPoints: await _settlement.loyalty.balance(c.id),
     );
   }
 
@@ -311,11 +328,42 @@ class DriftPosRepository implements PosRepository {
   }
 
   @override
-  Future<CashReceipt> payCash(String orderId, {required int receivedXaf}) {
+  Future<void> attachCustomer(String orderId, String? customerId) {
+    return _db.transaction(() async {
+      final order = await _settlement.activeOrder(orderId);
+      if (customerId != null) {
+        final exists =
+            await (_db.select(
+                  _db.customers,
+                )..where((c) => c.id.equals(customerId) & c.deletedAt.isNull()))
+                .getSingleOrNull();
+        if (exists == null) throw const PosException('Client introuvable.');
+      }
+      if (order.customerId == customerId) return;
+      final updated = order.copyWith(
+        customerId: Value(customerId),
+        updatedAt: _clock.now(),
+      );
+      await _db.update(_db.orders).replace(updated);
+      await _settlement.recordOrder(updated);
+    });
+  }
+
+  @override
+  Future<CashReceipt> payCash(
+    String orderId, {
+    required int receivedXaf,
+    int redeemPoints = 0,
+  }) {
     return _db.transaction(() async {
       final order = await _settlement.activeOrder(orderId);
       final total = await _settlement.payableTotal(orderId);
-      if (OrderTotals.changeDueXaf(totalXaf: total, receivedXaf: receivedXaf) <
+      final program = _settlement.loyalty.program;
+      final discount = program.discountXaf(redeemPoints);
+      if (OrderTotals.changeDueXaf(
+            totalXaf: total - discount,
+            receivedXaf: receivedXaf,
+          ) <
           0) {
         throw const PosException('Montant reçu insuffisant.');
       }
@@ -324,11 +372,17 @@ class DriftPosRepository implements PosRepository {
         order,
         totalXaf: total,
         method: PaymentMethod.cash,
+        redeemPoints: redeemPoints,
       );
       return CashReceipt(
         ticketNumber: order.ticketNumber,
         totalXaf: total,
         receivedXaf: receivedXaf,
+        discountXaf: discount,
+        pointsRedeemed: redeemPoints,
+        pointsEarned: order.customerId == null
+            ? 0
+            : program.pointsEarned(total - discount),
       );
     });
   }
