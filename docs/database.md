@@ -1,8 +1,8 @@
 # Base de données
 
-SQLite locale sur chaque appareil, via drift. Schéma **v2** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
+SQLite locale sur chaque appareil, via drift. Schéma **v4** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
 
-## Tables (v2)
+## Tables (v4)
 
 | Table | Module | Rôle |
 |---|---|---|
@@ -20,6 +20,7 @@ SQLite locale sur chaque appareil, via drift. Schéma **v2** (`AppDatabase.lates
 | `stock_items` | inventory | Articles de stock, unité, seuil d'alerte |
 | `stock_movements` | inventory | Mouvements de stock (`delta`, motif, commande liée) |
 | `recipe_lines` | inventory | Fiche technique : ingrédient consommé par article vendu |
+| `mobile_money_transactions` | payments | Demandes et confirmations Orange Money / MTN MoMo, toujours liées à un ticket (v4) |
 
 ## Conventions
 
@@ -38,10 +39,12 @@ SQLite locale sur chaque appareil, via drift. Schéma **v2** (`AppDatabase.lates
 |---|---|
 | v1 | Schéma initial |
 | v2 | `order_lines.sent_to_kitchen_at` : une ligne envoyée en cuisine est figée (ni réduite ni supprimée depuis la caisse) |
+| v3 | Réseau local : `sync_outbox.origin_device_id`, table `sync_inbox` |
+| v4 | Table `mobile_money_transactions` et index `idx_momo_tx_order`, `idx_momo_tx_status` |
 
 ## Index
 
-`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`). Créés dans `onCreate` via `_createIndexes`.
+`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`), `idx_momo_tx_order`, `idx_momo_tx_status`. Créés dans `onCreate` via `_createIndexes`.
 
 ## Modifier le schéma
 

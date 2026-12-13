@@ -4,7 +4,7 @@ import 'package:gestia/core/database/outbox_recorder.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/core/ids/id_generator.dart';
 import 'package:gestia/core/time/clock.dart';
-import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
+import 'package:gestia/features/pos/data/order_settlement.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/order_totals.dart';
 import 'package:gestia/features/pos/domain/pos_order.dart';
@@ -31,6 +31,13 @@ class DriftPosRepository implements PosRepository {
   final String _deviceId;
 
   OutboxRecorder get _outbox => OutboxRecorder(_db, _clock);
+
+  late final _settlement = OrderSettlement(
+    db: _db,
+    ids: _ids,
+    clock: _clock,
+    deviceId: _deviceId,
+  );
 
   // --- Lecture -------------------------------------------------------------
 
@@ -210,7 +217,8 @@ class DriftPosRepository implements PosRepository {
   @override
   Future<void> addItem(String orderId, String menuItemId) {
     return _db.transaction(() async {
-      final order = await _activeOrder(orderId);
+      final order = await _settlement.activeOrder(orderId);
+      await _settlement.ensureNoPendingMobileMoney(orderId);
       final item =
           await (_db.select(_db.menuItems)..where(
                 (i) =>
@@ -272,7 +280,8 @@ class DriftPosRepository implements PosRepository {
                 ..where((l) => l.id.equals(lineId) & l.deletedAt.isNull()))
               .getSingleOrNull();
       if (line == null) throw const PosException('Ligne introuvable.');
-      final order = await _activeOrder(line.orderId);
+      final order = await _settlement.activeOrder(line.orderId);
+      await _settlement.ensureNoPendingMobileMoney(line.orderId);
       if (line.sentToKitchenAt != null) {
         throw const PosException(
           'Cette ligne est déjà partie en cuisine : elle ne peut plus être '
@@ -293,8 +302,8 @@ class DriftPosRepository implements PosRepository {
   @override
   Future<void> sendToKitchen(String orderId) {
     return _db.transaction(() async {
-      final order = await _activeOrder(orderId);
-      final sent = await _sendPendingLines(order, _clock.now());
+      final order = await _settlement.activeOrder(orderId);
+      final sent = await _settlement.sendPendingLines(order, _clock.now());
       if (sent == 0) {
         throw const PosException('Rien de nouveau à envoyer en cuisine.');
       }
@@ -304,50 +313,18 @@ class DriftPosRepository implements PosRepository {
   @override
   Future<CashReceipt> payCash(String orderId, {required int receivedXaf}) {
     return _db.transaction(() async {
-      final order = await _activeOrder(orderId);
-      final lines = await _lines(orderId);
-      if (lines.isEmpty) throw const PosException('Le ticket est vide.');
-      final total = OrderTotals.totalXaf(
-        lines.map(
-          (l) => PricedLine(unitPriceXaf: l.unitPriceXaf, quantity: l.quantity),
-        ),
-      );
+      final order = await _settlement.activeOrder(orderId);
+      final total = await _settlement.payableTotal(orderId);
       if (OrderTotals.changeDueXaf(totalXaf: total, receivedXaf: receivedXaf) <
           0) {
         throw const PosException('Montant reçu insuffisant.');
       }
-      final now = _clock.now();
-      await _sendPendingLines(order, now);
-      if (total > 0) {
-        final payment = await _db
-            .into(_db.payments)
-            .insertReturning(
-              PaymentsCompanion.insert(
-                id: _ids.newId(),
-                orderId: orderId,
-                method: PaymentMethod.cash,
-                amountXaf: total,
-                createdAt: now,
-                updatedAt: now,
-                originDeviceId: _deviceId,
-              ),
-            );
-        await _outbox.record(
-          table: _db.payments.actualTableName,
-          entityId: payment.id,
-          operation: SyncOperation.upsert,
-          payload: payment.toJson(),
-        );
-      }
-      final current = (await _findOrder(orderId))!;
-      final paid = current.copyWith(
-        status: OrderStatus.paid,
+      await _settlement.ensureNoPendingMobileMoney(orderId);
+      await _settlement.settle(
+        order,
         totalXaf: total,
-        closedAt: Value(now),
-        updatedAt: now,
+        method: PaymentMethod.cash,
       );
-      await _db.update(_db.orders).replace(paid);
-      await _recordOrder(paid);
       return CashReceipt(
         ticketNumber: order.ticketNumber,
         totalXaf: total,
@@ -359,7 +336,8 @@ class DriftPosRepository implements PosRepository {
   @override
   Future<void> cancel(String orderId) {
     return _db.transaction(() async {
-      final order = await _activeOrder(orderId);
+      final order = await _settlement.activeOrder(orderId);
+      await _settlement.ensureNoPendingMobileMoney(orderId);
       final lines = await _lines(orderId);
       if (lines.any((l) => l.sentToKitchenAt != null)) {
         throw const PosException(
@@ -379,56 +357,6 @@ class DriftPosRepository implements PosRepository {
   }
 
   // --- Outils internes -----------------------------------------------------
-
-  Future<OrderRow> _activeOrder(String orderId) async {
-    final order = await _findOrder(orderId);
-    if (order == null) throw const PosException('Ticket introuvable.');
-    if (order.status == OrderStatus.paid ||
-        order.status == OrderStatus.cancelled) {
-      throw const PosException('Ce ticket est clos.');
-    }
-    return order;
-  }
-
-  /// Marque les lignes brouillon comme envoyées. Les articles qui ne passent
-  /// pas en cuisine (boissons...) sont directement considérés servis.
-  Future<int> _sendPendingLines(OrderRow order, DateTime now) async {
-    final pending =
-        await (_db.select(_db.orderLines).join([
-              innerJoin(
-                _db.menuItems,
-                _db.menuItems.id.equalsExp(_db.orderLines.menuItemId),
-              ),
-            ])..where(
-              _db.orderLines.orderId.equals(order.id) &
-                  _db.orderLines.deletedAt.isNull() &
-                  _db.orderLines.sentToKitchenAt.isNull(),
-            ))
-            .get();
-    for (final row in pending) {
-      final line = row.readTable(_db.orderLines);
-      final viaKitchen = row.readTable(_db.menuItems).sendToKitchen;
-      final sent = line.copyWith(
-        sentToKitchenAt: Value(now),
-        kitchenStatus: viaKitchen
-            ? KitchenStatus.pending
-            : KitchenStatus.served,
-        updatedAt: now,
-      );
-      await _db.update(_db.orderLines).replace(sent);
-      await _recordLine(sent);
-    }
-    if (pending.isNotEmpty && order.status == OrderStatus.open) {
-      final current = (await _findOrder(order.id))!;
-      final updated = current.copyWith(
-        status: OrderStatus.sentToKitchen,
-        updatedAt: now,
-      );
-      await _db.update(_db.orders).replace(updated);
-      await _recordOrder(updated);
-    }
-    return pending.length;
-  }
 
   Future<void> _refreshTotal(OrderRow order, DateTime now) async {
     final lines = await _lines(order.id);

@@ -49,6 +49,7 @@ Map<String, SyncTable> syncTables(AppDatabase db) => {
     SyncTable(db.stockItems, StockItemRow.fromJson),
     SyncTable(db.stockMovements, StockMovementRow.fromJson),
     SyncTable(db.recipeLines, RecipeLineRow.fromJson),
+    SyncTable(db.mobileMoneyTransactions, MobileMoneyTransactionRow.fromJson),
   ])
     t.name: t,
 };

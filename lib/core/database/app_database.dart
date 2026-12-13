@@ -6,6 +6,8 @@ import 'package:gestia/features/inventory/data/inventory_tables.dart';
 import 'package:gestia/features/inventory/domain/stock_enums.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
 import 'package:gestia/features/menu/data/menu_tables.dart';
+import 'package:gestia/features/payments/data/mobile_money_tables.dart';
+import 'package:gestia/features/payments/domain/mobile_money.dart';
 import 'package:gestia/features/pos/data/order_tables.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/staff/data/staff_tables.dart';
@@ -37,13 +39,14 @@ part 'app_database.g.dart';
     StockItems,
     StockMovements,
     RecipeLines,
+    MobileMoneyTransactions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 3;
+  static const latestSchemaVersion = 4;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -99,9 +102,21 @@ class AppDatabase extends _$AppDatabase {
           );
           await m.createTable(schema.syncInbox);
         },
+        // v4 : transactions Mobile Money (Orange Money, MTN MoMo).
+        from3To4: (m, schema) async {
+          await m.createTable(schema.mobileMoneyTransactions);
+          for (final sql in _mobileMoneyIndexes) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
+
+  static const _mobileMoneyIndexes = [
+    'CREATE INDEX idx_momo_tx_order ON mobile_money_transactions (order_id)',
+    'CREATE INDEX idx_momo_tx_status ON mobile_money_transactions (status)',
+  ];
 
   Future<void> _createIndexes() async {
     const statements = [
@@ -112,6 +127,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX idx_payments_order ON payments (order_id)',
       'CREATE INDEX idx_stock_movements_item ON stock_movements (stock_item_id)',
       'CREATE INDEX idx_sync_outbox_pending ON sync_outbox (synced_at)',
+      ..._mobileMoneyIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);
