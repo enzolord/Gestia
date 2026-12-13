@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gestia/app/theme.dart';
+import 'package:gestia/core/ui/empty_state.dart';
 import 'package:gestia/core/ui/money.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/pos_order.dart';
@@ -55,7 +57,7 @@ class _Header extends ConsumerWidget {
         ? 'Aucun ticket ouvert'
         : [orderTypeLabel(order.type), ?order.tableLabel].join(' · ');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
       child: Row(
         children: [
           Expanded(
@@ -68,15 +70,18 @@ class _Header extends ConsumerWidget {
                 ),
                 Text(
                   subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 18,
+                    fontSize: 20,
                     fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
                   ),
                 ),
               ],
             ),
           ),
-          IconButton(
+          IconButton.outlined(
             tooltip: 'Tickets en cours',
             onPressed: active.isEmpty
                 ? null
@@ -90,10 +95,11 @@ class _Header extends ConsumerWidget {
               child: const Icon(Icons.receipt_long),
             ),
           ),
-          IconButton(
+          const SizedBox(width: 8),
+          IconButton.filled(
             tooltip: 'Nouveau ticket',
             onPressed: () => _newOrder(context, ref),
-            icon: const Icon(Icons.add_circle_outline),
+            icon: const Icon(Icons.add),
           ),
         ],
       ),
@@ -161,9 +167,10 @@ class _EmptyTicket extends StatelessWidget {
   const _EmptyTicket();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(16),
-    child: Text('Touchez un plat pour l’ajouter au ticket.'),
+  Widget build(BuildContext context) => const EmptyState(
+    icon: Icons.receipt_long_outlined,
+    title: 'Touchez un plat pour l’ajouter au ticket.',
+    message: 'Le ticket s’enregistre sur cet appareil, même sans Internet.',
   );
 }
 
@@ -175,7 +182,7 @@ class _Lines extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return ListView.separated(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       itemCount: order.lines.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, i) {
@@ -184,7 +191,7 @@ class _Lines extends ConsumerWidget {
         Future<void> change(int delta) =>
             runPosAction(context, ref, (r) => r.changeQuantity(line.id, delta));
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
               Expanded(
@@ -193,13 +200,22 @@ class _Lines extends ConsumerWidget {
                   children: [
                     Text(
                       line.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       line.isSent
                           ? '${formatXaf(line.unitPriceXaf)} · envoyé'
                           : formatXaf(line.unitPriceXaf),
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: line.isSent
+                            ? GestiaPalette.of(context).successFg
+                            : null,
+                        fontWeight: line.isSent ? FontWeight.w600 : null,
+                      ),
                     ),
                   ],
                 ),
@@ -211,16 +227,26 @@ class _Lines extends ConsumerWidget {
                   icon: const Icon(Icons.remove),
                 )
               else
-                const Padding(
-                  padding: EdgeInsets.all(12),
-                  child: Icon(Icons.lock_outline, size: 20),
+                Tooltip(
+                  message: 'Déjà envoyé en cuisine',
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Icon(
+                      Icons.done_all,
+                      size: 22,
+                      color: GestiaPalette.of(context).brand,
+                    ),
+                  ),
                 ),
               SizedBox(
                 width: 32,
                 child: Text(
                   '${line.quantity}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               if (editable)
@@ -234,7 +260,10 @@ class _Lines extends ConsumerWidget {
                 child: Text(
                   formatXaf(line.subtotalXaf, withCurrency: false),
                   textAlign: TextAlign.right,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -252,37 +281,58 @@ class _Footer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = GestiaPalette.of(context);
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Total',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: p.muted,
+                  ),
                 ),
               ),
               Text(
                 formatXaf(order.totalXaf),
                 style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: 28,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
                 ),
               ),
             ],
           ),
           if (order.hasSentLines && !order.hasUnsentLines)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Envoyé en cuisine. Fonctionne aussi sans Internet.',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w600,
-                ),
+            Container(
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: p.successBg,
+                borderRadius: BorderRadius.circular(GestiaRadii.sm),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle, size: 20, color: p.successFg),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Envoyé en cuisine. Fonctionne aussi sans Internet.',
+                      style: TextStyle(
+                        color: p.successFg,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           const SizedBox(height: 12),
@@ -291,7 +341,7 @@ class _Footer extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
+                    minimumSize: const Size.fromHeight(60),
                   ),
                   onPressed: order.hasUnsentLines
                       ? () => runPosAction(
@@ -307,7 +357,7 @@ class _Footer extends ConsumerWidget {
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
+                    minimumSize: const Size.fromHeight(60),
                   ),
                   onPressed: order.isEmpty ? null : () => _pay(context, ref),
                   child: const Text('Encaisser'),
@@ -321,6 +371,7 @@ class _Footer extends ConsumerWidget {
                 await runPosAction(context, ref, (r) => r.cancel(order.id));
                 ref.read(currentOrderIdProvider.notifier).current = null;
               },
+              style: TextButton.styleFrom(foregroundColor: p.dangerFg),
               child: const Text('Annuler le ticket'),
             ),
         ],

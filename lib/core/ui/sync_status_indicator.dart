@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/providers.dart';
 import 'package:gestia/features/network/network_controller.dart';
 import 'package:go_router/go_router.dart';
@@ -53,9 +54,9 @@ class SyncStatusIndicator extends ConsumerWidget {
       ),
       _ => (label(pending), '$pending', Icons.cloud_off, false),
     };
-    final foreground = online
-        ? const Color(0xFF0B5E3A)
-        : const Color(0xFF8A4100);
+    final palette = GestiaPalette.of(context);
+    final foreground = online ? palette.successFg : palette.warningFg;
+    final background = online ? palette.successBg : palette.warningBg;
     return Semantics(
       label: text,
       button: true,
@@ -69,16 +70,17 @@ class SyncStatusIndicator extends ConsumerWidget {
           borderRadius: BorderRadius.circular(999),
           onTap: () => context.push(networkPath),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: online ? const Color(0xFFE3F4EA) : const Color(0xFFFFF1E0),
+              color: background,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: foreground),
-                const SizedBox(width: 6),
+                Icon(icon, size: 18, color: foreground),
+                const SizedBox(width: 8),
                 Flexible(
                   child: Text(
                     compact ? short : text,
@@ -86,7 +88,7 @@ class SyncStatusIndicator extends ConsumerWidget {
                     style: TextStyle(
                       color: foreground,
                       fontWeight: FontWeight.w600,
-                      fontSize: 13,
+                      fontSize: 14,
                     ),
                   ),
                 ),

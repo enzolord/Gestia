@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/ui/money.dart';
 import 'package:gestia/features/pos/domain/order_totals.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,51 +47,67 @@ class _CashPaymentDialogState extends State<CashPaymentDialog> {
   @override
   Widget build(BuildContext context) {
     final enough = _change >= 0;
+    final p = GestiaPalette.of(context);
     return AlertDialog(
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
       title: Text('Espèces · ${formatXaf(widget.totalXaf)}'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(
-              labelText: 'Montant reçu',
-              suffixText: 'FCFA',
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: const InputDecoration(
+                labelText: 'Montant reçu',
+                suffixText: 'FCFA',
+              ),
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+              onChanged: (_) => setState(() {}),
             ),
-            style: const TextStyle(fontSize: 24),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final amount in CashPaymentDialog.suggestions(
-                widget.totalXaf,
-              ))
-                ActionChip(
-                  label: Text(formatXaf(amount, withCurrency: false)),
-                  onPressed: () => _set(amount),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final amount in CashPaymentDialog.suggestions(
+                  widget.totalXaf,
+                ))
+                  ActionChip(
+                    label: Text(formatXaf(amount, withCurrency: false)),
+                    backgroundColor: amount == _received ? p.successBg : null,
+                    side: BorderSide(
+                      color: amount == _received ? p.brand : p.border,
+                    ),
+                    onPressed: () => _set(amount),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: enough ? p.successBg : p.dangerBg,
+                borderRadius: BorderRadius.circular(GestiaRadii.sm + 2),
+              ),
+              child: Text(
+                enough
+                    ? 'Monnaie à rendre : ${formatXaf(_change)}'
+                    : 'Il manque ${formatXaf(-_change)}',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: enough ? p.successFg : p.dangerFg,
                 ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            enough
-                ? 'Monnaie à rendre : ${formatXaf(_change)}'
-                : 'Il manque ${formatXaf(-_change)}',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: enough
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.error,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: [
         TextButton(
