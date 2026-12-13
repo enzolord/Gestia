@@ -4,6 +4,7 @@ import 'package:gestia/core/database/outbox_recorder.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/core/ids/id_generator.dart';
 import 'package:gestia/core/time/clock.dart';
+import 'package:gestia/features/audit/domain/audit_action.dart';
 import 'package:gestia/features/payments/domain/cameroon_phone.dart';
 import 'package:gestia/features/payments/domain/mobile_money.dart';
 import 'package:gestia/features/payments/domain/mobile_money_gateway.dart';
@@ -258,6 +259,52 @@ class DriftMobileMoneyRepository implements MobileMoneyRepository {
       await _record(created);
       return _toDomain(created);
     });
+  }
+
+  @override
+  Future<MobileMoneyTransaction> verifyByHand(
+    String transactionId, {
+    required bool received,
+    String? note,
+  }) async {
+    final reason = note?.trim();
+    return _toDomain(
+      await _db.transaction(() async {
+        final row = await _find(transactionId);
+        if (row.status != MobileMoneyStatus.toReconcile) {
+          throw const PosException('Ce paiement n’est plus à vérifier.');
+        }
+        final updated = await _update(
+          row.id,
+          (r) => r.copyWith(
+            status: received
+                ? MobileMoneyStatus.successful
+                : MobileMoneyStatus.rejected,
+            failureReason: Value(
+              received
+                  ? null
+                  : (reason == null || reason.isEmpty)
+                  ? 'Non reçu sur le téléphone marchand.'
+                  : reason,
+            ),
+            resolvedAt: Value(_clock.now()),
+          ),
+        );
+        await _settlement.audit.record(
+          AuditAction.mobileMoneyVerified,
+          entityTable: _table.actualTableName,
+          entityId: row.id,
+          amountXaf: row.amountXaf,
+          reason: reason == null || reason.isEmpty ? null : reason,
+          details: {
+            'operator': row.operator.name,
+            'reference': row.providerReference,
+            'received': received,
+          },
+        );
+        return updated;
+      }),
+    );
   }
 
   /// Une même référence ne peut payer qu'un seul ticket (anti-fraude).

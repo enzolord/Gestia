@@ -1,4 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:gestia/features/payments/domain/mobile_money_settings.dart';
 import 'package:gestia/features/payments/domain/saspay_config.dart';
 
 /// Coffre clé/valeur pour les secrets de l'appareil. Interface pour que les
@@ -58,6 +59,22 @@ class SasPayConfigStore {
   static const _secretKey = 'saspay.secret_key';
   static const _email = 'saspay.contact_email';
   static const _feeMode = 'saspay.fee_mode';
+  static const _channel = 'mobile_money.channel';
+
+  /// Mode d'encaissement choisi ; à défaut, SasPay si une clé existe,
+  /// sinon démonstration.
+  Future<MobileMoneyChannel> loadChannel() async {
+    final saved = await _secrets.read(_channel);
+    for (final channel in MobileMoneyChannel.values) {
+      if (channel.name == saved) return channel;
+    }
+    return await load() != null
+        ? MobileMoneyChannel.sasPay
+        : MobileMoneyChannel.demo;
+  }
+
+  Future<void> saveChannel(MobileMoneyChannel channel) =>
+      _secrets.write(_channel, channel.name);
 
   Future<SasPayConfig?> load() async {
     final key = await _secrets.read(_secretKey);

@@ -2,8 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gestia/core/database/app_database.dart';
 import 'package:gestia/core/ids/id_generator.dart';
 import 'package:gestia/core/time/clock.dart';
+import 'package:gestia/features/audit/domain/audit_action.dart';
 import 'package:gestia/features/menu/data/demo_menu_seeder.dart';
 import 'package:gestia/features/payments/data/drift_mobile_money_repository.dart';
+import 'package:gestia/features/payments/data/manual_mobile_money_gateway.dart';
 import 'package:gestia/features/payments/data/sandbox_mobile_money_gateway.dart';
 import 'package:gestia/features/payments/domain/mobile_money.dart';
 import 'package:gestia/features/payments/domain/mobile_money_gateway.dart';
@@ -373,6 +375,80 @@ void main() {
         .map((e) => e.entityTable)
         .toSet();
     expect(tables, containsAll(['payments', 'mobile_money_transactions']));
+  });
+
+  group('mode manuel (sans agrégateur)', () {
+    late DriftMobileMoneyRepository manual;
+
+    setUp(() {
+      manual = DriftMobileMoneyRepository(
+        db: db,
+        ids: const UuidV7Generator(),
+        clock: clock,
+        deviceId: 'device-1',
+        gateway: const ManualMobileMoneyGateway(),
+      );
+    });
+
+    test('aucune demande au client, référence laissée à vérifier', () async {
+      final id = await ticketWith(['Eru']);
+      await expectLater(
+        manual.requestPayment(
+          id,
+          operator: MobileMoneyOperator.mtnMomo,
+          phone: '677123456',
+        ),
+        throwsA(isA<PosException>()),
+      );
+      final tx = await manual.confirmManually(
+        id,
+        operator: MobileMoneyOperator.mtnMomo,
+        reference: 'MP241213.1200.B2',
+      );
+      final report = await manual.reconcile();
+      expect(report.confirmed + report.rejected, 0);
+      expect(
+        (await manual.watchTransaction(tx.id).first)!.status,
+        MobileMoneyStatus.toReconcile,
+      );
+    });
+
+    test('le gérant confirme un SMS reçu, journalisé', () async {
+      final id = await ticketWith(['Eru']);
+      final tx = await manual.confirmManually(
+        id,
+        operator: MobileMoneyOperator.orangeMoney,
+        reference: 'MP241213.1200.C3',
+      );
+
+      final done = await manual.verifyByHand(tx.id, received: true);
+
+      expect(done.status, MobileMoneyStatus.successful);
+      expect(await manual.watchNeedingAttention().first, isEmpty);
+      final audit = await db.select(db.auditEntries).get();
+      expect(audit.single.action, AuditAction.mobileMoneyVerified);
+      expect(audit.single.amountXaf, tx.amountXaf);
+      await expectLater(
+        manual.verifyByHand(tx.id, received: false),
+        throwsA(isA<PosException>()),
+      );
+    });
+
+    test('un SMS introuvable passe refusé et reste signalé', () async {
+      final id = await ticketWith(['Eru']);
+      final tx = await manual.confirmManually(
+        id,
+        operator: MobileMoneyOperator.orangeMoney,
+        reference: 'MP241213.1200.D4',
+      );
+
+      final done = await manual.verifyByHand(tx.id, received: false);
+
+      expect(done.status, MobileMoneyStatus.rejected);
+      expect(done.failureReason, contains('Non reçu'));
+      final attention = await manual.watchNeedingAttention().first;
+      expect(attention.single.status, MobileMoneyStatus.rejected);
+    });
   });
 }
 

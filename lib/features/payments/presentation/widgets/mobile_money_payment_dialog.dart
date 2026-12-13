@@ -7,6 +7,7 @@ import 'package:gestia/core/ui/money.dart';
 import 'package:gestia/features/payments/domain/cameroon_phone.dart';
 import 'package:gestia/features/payments/domain/mobile_money.dart';
 import 'package:gestia/features/payments/domain/mobile_money_repository.dart';
+import 'package:gestia/features/payments/domain/mobile_money_settings.dart';
 import 'package:gestia/features/payments/presentation/payment_providers.dart';
 import 'package:gestia/features/pos/domain/pos_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -140,6 +141,10 @@ class _MobileMoneyPaymentDialogState
   @override
   Widget build(BuildContext context) {
     final pending = _pending;
+    final manualOnly =
+        ref.watch(effectiveMobileMoneyChannelProvider) ==
+        MobileMoneyChannel.manual;
+    if (manualOnly) _manual = true;
     return AlertDialog(
       actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
       title: Text('Mobile Money · ${formatXaf(widget.totalXaf)}'),
@@ -151,8 +156,8 @@ class _MobileMoneyPaymentDialogState
           children: [
             if (ref.watch(mobileMoneySimulatedProvider)) ...[
               const _Notice(
-                'Mode démonstration : aucun argent réel. Saisissez la clé '
-                'SasPay dans Réseau local › Paiements Mobile Money.',
+                'Mode démonstration : aucun argent réel. Choisissez le mode '
+                'manuel ou SasPay dans Réseau local › Paiements Mobile Money.',
                 danger: true,
               ),
               const SizedBox(height: 12),
@@ -160,7 +165,7 @@ class _MobileMoneyPaymentDialogState
             if (pending != null)
               _Waiting(transaction: pending)
             else
-              ..._form(context),
+              ..._form(context, manualOnly: manualOnly),
             if (_error case final error?) ...[
               const SizedBox(height: 12),
               _Notice(error, danger: true),
@@ -198,7 +203,7 @@ class _MobileMoneyPaymentDialogState
     );
   }
 
-  List<Widget> _form(BuildContext context) => [
+  List<Widget> _form(BuildContext context, {required bool manualOnly}) => [
     SegmentedButton<MobileMoneyOperator>(
       segments: [
         for (final op in MobileMoneyOperator.values)
@@ -236,9 +241,13 @@ class _MobileMoneyPaymentDialogState
       ),
       const SizedBox(height: 12),
       _Notice(
-        'Le client paie par ${_operator.ussd} au compte marchand du '
-        'restaurant, puis montre le SMS de confirmation. La référence sera '
-        'vérifiée auprès de ${_operator.label} au retour d’Internet.',
+        manualOnly
+            ? 'Le client paie par ${_operator.ussd} au numéro marchand du '
+                  'restaurant. Vérifiez le SMS reçu sur le téléphone marchand '
+                  '(montant et référence), pas seulement l’écran du client.'
+            : 'Le client paie par ${_operator.ussd} au compte marchand du '
+                  'restaurant, puis montre le SMS de confirmation. La '
+                  'référence sera vérifiée au retour d’Internet.',
       ),
     ] else ...[
       const SizedBox(height: 12),
@@ -248,20 +257,21 @@ class _MobileMoneyPaymentDialogState
         'la confirmation.',
       ),
     ],
-    Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton(
-        onPressed: () => setState(() {
-          _manual = !_manual;
-          _error = null;
-        }),
-        child: Text(
-          _manual
-              ? 'Envoyer plutôt une demande au client'
-              : 'Pas d’Internet ? Saisir la référence du SMS',
+    if (!manualOnly)
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: () => setState(() {
+            _manual = !_manual;
+            _error = null;
+          }),
+          child: Text(
+            _manual
+                ? 'Envoyer plutôt une demande au client'
+                : 'Pas d’Internet ? Saisir la référence du SMS',
+          ),
         ),
       ),
-    ),
   ];
 }
 

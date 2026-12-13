@@ -5,6 +5,7 @@ import 'package:gestia/features/payments/data/saspay_config_store.dart';
 import 'package:gestia/features/payments/data/saspay_mobile_money_gateway.dart';
 import 'package:gestia/features/payments/domain/mobile_money.dart';
 import 'package:gestia/features/payments/domain/mobile_money_gateway.dart';
+import 'package:gestia/features/payments/domain/mobile_money_settings.dart';
 import 'package:gestia/features/payments/domain/saspay_config.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -304,6 +305,17 @@ void main() {
       expect(SasPayConfig.validateKey('sk_live_'), isNotNull);
       expect(SasPayConfig.validateEmail('caisse@resto.cm'), isNull);
       expect(SasPayConfig.validateEmail('caisse'), isNotNull);
+    });
+  });
+
+  group('mode d’encaissement', () {
+    test('démonstration sans réglage, SasPay si une clé existe', () async {
+      final store = SasPayConfigStore(InMemorySecretStore());
+      expect(await store.loadChannel(), MobileMoneyChannel.demo);
+      await store.save(_config);
+      expect(await store.loadChannel(), MobileMoneyChannel.sasPay);
+      await store.saveChannel(MobileMoneyChannel.manual);
+      expect(await store.loadChannel(), MobileMoneyChannel.manual);
     });
   });
 }

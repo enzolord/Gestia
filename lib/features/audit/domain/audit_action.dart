@@ -18,7 +18,11 @@ enum AuditAction {
   businessProfileChanged('Identité fiscale modifiée'),
 
   /// Rapport Z de clôture (numéro, totaux, écart de caisse).
-  zReportClosed('Clôture Z');
+  zReportClosed('Clôture Z'),
+
+  /// Paiement Mobile Money saisi hors ligne, reconnu reçu ou non reçu par
+  /// le gérant après contrôle sur le téléphone marchand.
+  mobileMoneyVerified('Paiement Mobile Money vérifié à la main');
 
   AuditAction(this.label);
 

@@ -146,8 +146,8 @@ class _NetworkPageState extends ConsumerState<NetworkPage> {
                 const SizedBox(height: 24),
                 ListTile(
                   leading: const Icon(Icons.phone_android),
-                  title: const Text('Paiements Mobile Money (SasPay)'),
-                  subtitle: const Text('Clé SasPay de cet appareil'),
+                  title: const Text('Paiements Mobile Money'),
+                  subtitle: const Text('Démonstration, manuel ou SasPay'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push(SasPaySettingsPage.path),
                 ),
