@@ -42,6 +42,16 @@ class OutboxRecorder {
         .get();
   }
 
+  /// Nombre de modifications en attente, mis à jour en direct.
+  Stream<int> watchPendingCount() {
+    final count = _db.syncOutbox.seq.count();
+    return (_db.selectOnly(_db.syncOutbox)
+          ..addColumns([count])
+          ..where(_db.syncOutbox.syncedAt.isNull()))
+        .map((row) => row.read(count) ?? 0)
+        .watchSingle();
+  }
+
   Future<void> markSynced(Iterable<int> seqs) {
     return (_db.update(_db.syncOutbox)..where((t) => t.seq.isIn(seqs))).write(
       SyncOutboxCompanion(syncedAt: Value(_clock.now())),

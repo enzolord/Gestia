@@ -1,8 +1,8 @@
 # Base de données
 
-SQLite locale sur chaque appareil, via drift. Schéma **v1** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
+SQLite locale sur chaque appareil, via drift. Schéma **v2** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
 
-## Tables (v1)
+## Tables (v2)
 
 | Table | Module | Rôle |
 |---|---|---|
@@ -15,7 +15,7 @@ SQLite locale sur chaque appareil, via drift. Schéma **v1** (`AppDatabase.lates
 | `dining_tables` | menu | Tables de la salle |
 | `customers` | customers | Clients : nom, téléphone (E.164), notes, points de fidélité |
 | `orders` | pos | Commandes : ticket (`C1-0042`), statut, type, table, client, serveur, `totalXaf` |
-| `order_lines` | pos | Lignes : snapshot nom/prix, quantité > 0, statut cuisine |
+| `order_lines` | pos | Lignes : snapshot nom/prix, quantité > 0, statut cuisine, `sentToKitchenAt` (v2) |
 | `payments` | pos | Paiements : méthode, `amountXaf` > 0, référence Mobile Money |
 | `stock_items` | inventory | Articles de stock, unité, seuil d'alerte |
 | `stock_movements` | inventory | Mouvements de stock (`delta`, motif, commande liée) |
@@ -31,6 +31,13 @@ SQLite locale sur chaque appareil, via drift. Schéma **v1** (`AppDatabase.lates
 - **Stock** : la quantité = somme des `stock_movements.delta`. Pas de compteur partagé, donc pas de conflit.
 - **Clés étrangères** activées (`PRAGMA foreign_keys = ON` à l'ouverture).
 - Énumérations stockées par nom (`textEnum`).
+
+## Historique des versions
+
+| Version | Changement |
+|---|---|
+| v1 | Schéma initial |
+| v2 | `order_lines.sent_to_kitchen_at` : une ligne envoyée en cuisine est figée (ni réduite ni supprimée depuis la caisse) |
 
 ## Index
 

@@ -1,19 +1,40 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestia/app/app.dart';
+import 'package:gestia/core/database/app_database.dart';
+import 'package:gestia/core/providers.dart';
 import 'package:gestia/features/customers/domain/customer.dart';
 import 'package:gestia/features/customers/presentation/customer_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/test_database.dart';
+
 void main() {
   // Le test d'interface isole l'UI de la base : les données sont fournies
-  // par override ; la couche données a ses propres tests.
-  Widget app({List<Customer> customers = const []}) => ProviderScope(
-    overrides: [
-      customersProvider.overrideWith((ref) => Stream.value(customers)),
-    ],
-    child: const GestiaApp(),
-  );
+  // par override (base en mémoire pour la caisse) ; la couche données a ses
+  // propres tests.
+  late AppDatabase db;
+
+  setUp(() => db = createTestDatabase());
+  // Fermée hors de la zone de test : la fermeture drift attend de vrais
+  // événements asynchrones.
+  tearDown(() => db.close());
+
+  Widget app({List<Customer> customers = const []}) {
+    return ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        customersProvider.overrideWith((ref) => Stream.value(customers)),
+      ],
+      child: const GestiaApp(),
+    );
+  }
+
+  /// Démonte l'application pour fermer les flux drift avant la fin du test.
+  Future<void> unmount(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  }
 
   testWidgets('démarre sur la caisse', (tester) async {
     await tester.pumpWidget(app());
@@ -21,6 +42,8 @@ void main() {
 
     expect(find.text('Caisse'), findsWidgets);
     expect(find.byIcon(Icons.point_of_sale), findsWidgets);
+
+    await unmount(tester);
   });
 
   testWidgets('navigue vers les clients et affiche la liste', (tester) async {
@@ -38,6 +61,8 @@ void main() {
 
     expect(find.text('Awa Ngono'), findsOneWidget);
     expect(find.text('+237690000000'), findsOneWidget);
+
+    await unmount(tester);
   });
 
   testWidgets('affiche un état vide sans client', (tester) async {
@@ -47,5 +72,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Aucun client pour le moment.'), findsOneWidget);
+
+    await unmount(tester);
   });
 }

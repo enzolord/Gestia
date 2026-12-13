@@ -1,3 +1,4 @@
+import 'package:gestia/core/ui/sync_status_indicator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,9 +31,15 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
     final title = Text(AppDestination.values[shell.currentIndex].label);
+    final actions = [
+      Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: Center(child: SyncStatusIndicator(compact: !wide)),
+      ),
+    ];
     if (wide) {
       return Scaffold(
-        appBar: AppBar(title: title),
+        appBar: AppBar(title: title, actions: actions),
         body: Row(
           children: [
             NavigationRail(
@@ -54,7 +61,7 @@ class AppShell extends StatelessWidget {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: title),
+      appBar: AppBar(title: title, actions: actions),
       body: shell,
       bottomNavigationBar: NavigationBar(
         selectedIndex: shell.currentIndex,
