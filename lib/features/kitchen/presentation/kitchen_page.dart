@@ -14,6 +14,9 @@ class KitchenPage extends ConsumerWidget {
   /// Largeur d'un bon ; le nombre de colonnes suit la largeur de l'écran.
   static const _cardWidth = 320.0;
 
+  /// Fond de la maquette V1.
+  static const _background = Color(0xFFF6F5F2);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tickets = ref.watch(kitchenTicketsProvider);
@@ -27,34 +30,68 @@ class KitchenPage extends ConsumerWidget {
         final shown = filter == null
             ? all
             : all.where((t) => t.status == filter).toList();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _FilterBar(tickets: all, selected: filter),
-            const Divider(height: 1),
-            Expanded(
-              child: shown.isEmpty
-                  ? _EmptyBoard(filtered: filter != null)
-                  : GridView.builder(
-                      padding: const EdgeInsets.all(12),
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: _cardWidth,
-                            mainAxisExtent: 360,
-                            crossAxisSpacing: 8,
-                            mainAxisSpacing: 8,
-                          ),
-                      itemCount: shown.length,
-                      itemBuilder: (_, i) => KitchenTicketCard(
-                        key: ValueKey(shown[i].orderId),
-                        ticket: shown[i],
-                        now: now,
+        return ColoredBox(
+          color: _background,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Title(),
+              _FilterBar(tickets: all, selected: filter),
+              Expanded(
+                child: shown.isEmpty
+                    ? _EmptyBoard(filtered: filter != null)
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(20),
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: _cardWidth,
+                              mainAxisExtent: 360,
+                              crossAxisSpacing: 14,
+                              mainAxisSpacing: 14,
+                            ),
+                        itemCount: shown.length,
+                        itemBuilder: (_, i) => KitchenTicketCard(
+                          key: ValueKey(shown[i].orderId),
+                          ticket: shown[i],
+                          now: now,
+                        ),
                       ),
-                    ),
-            ),
-          ],
+              ),
+            ],
+          ),
         );
       },
+    );
+  }
+}
+
+/// Titre de la maquette V1, avec le rappel du fonctionnement hors ligne.
+class _Title extends StatelessWidget {
+  const _Title();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Commandes en cuisine',
+            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          Text(
+            'Les tickets arrivent par le Wi-Fi du restaurant, même sans '
+            'Internet.',
+            style: text.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -75,7 +112,7 @@ class _FilterBar extends ConsumerWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
         spacing: 8,
         children: [
