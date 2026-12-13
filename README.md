@@ -7,7 +7,7 @@ Caisse (POS) et CRM **offline-first** pour restaurants au Cameroun. Chaque appar
 | Module | Rôle | État |
 |---|---|---|
 | Caisse | Prise de commande, encaissement (espèces, Mobile Money), tickets | Prise de commande hors ligne, envoi en cuisine et encaissement espèces en place ; Mobile Money à venir |
-| Cuisine | Écran de préparation des lignes de commande | Statuts en place, écran à venir |
+| Cuisine | Écran de préparation des lignes de commande | Écran cuisine (KDS) en place : bons en direct par ticket/table, avancement plat par plat ou par bon, alerte de retard |
 | Stocks | Articles, mouvements, fiches techniques | Schéma en place, écran à venir |
 | Clients + Carte | Fichier clients, fidélité, carte du restaurant | Dépôt clients en place, reste à venir |
 | Personnel | Rôles et codes PIN | Schéma en place, écran à venir |

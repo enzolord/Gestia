@@ -13,6 +13,7 @@ Deux niveaux : réseau local (V1) puis cloud PostgreSQL (à venir). Chaque appar
 | Application des changements reçus, idempotence, rattrapage, file d'attente | en place |
 | Règles anti-fraude appliquées par la caisse serveur | en place |
 | Réglages (écran « Réseau local », ouvert depuis la pastille d'état) | en place |
+| Écran cuisine (KDS) branché sur les lignes synchronisées | en place |
 | Synchro cloud PostgreSQL | à venir |
 
 ## Topologie
@@ -68,6 +69,10 @@ Sur la caisse serveur (autorité) :
 
 Sur un appareil connecté (réplique) : la version de la caisse fait foi, sauf si une modification locale de la même entité attend encore son `ack` (elle passera par l'arbitrage de la caisse).
 
+## Écran cuisine
+
+L'écran cuisine lit les lignes reçues (`sentToKitchenAt` renseigné, non servies, ticket non annulé) et les regroupe par ticket. Il n'écrit que `kitchenStatus` (+ `updatedAt`), seule modification acceptée par la caisse serveur sur une ligne partie en cuisine. Les plats d'un ticket déjà encaissé restent affichés jusqu'au service.
+
 ## Limites connues (V1)
 
 - Le dernier-écrit-gagne dépend des horloges des appareils (à surveiller ; voir feuille de route).
@@ -78,7 +83,6 @@ Sur un appareil connecté (réplique) : la version de la caisse fait foi, sauf s
 
 ## Feuille de route
 
-1. Écran cuisine (KDS) branché sur les lignes synchronisées.
-2. Mesure de la dérive d'horloge (heure envoyée dans `hello`) pour fiabiliser le LWW.
-3. TLS sur le réseau local.
-4. Synchro de la caisse principale vers PostgreSQL cloud.
+1. Mesure de la dérive d'horloge (heure envoyée dans `hello`) pour fiabiliser le LWW.
+2. TLS sur le réseau local.
+3. Synchro de la caisse principale vers PostgreSQL cloud.
