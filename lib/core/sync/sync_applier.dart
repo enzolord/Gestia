@@ -6,6 +6,7 @@ import 'package:gestia/core/database/outbox_recorder.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/core/sync/sync_message.dart';
 import 'package:gestia/core/time/clock.dart';
+import 'package:gestia/features/hotel/domain/hotel_enums.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 
 /// Table synchronisée : lecture et écriture génériques à partir du JSON
@@ -58,6 +59,10 @@ Map<String, SyncTable> syncTables(AppDatabase db) => {
     SyncTable(db.invoices, InvoiceRow.fromJson),
     SyncTable(db.creditNotes, CreditNoteRow.fromJson),
     SyncTable(db.zReports, ZReportRow.fromJson),
+    SyncTable(db.roomTypes, RoomTypeRow.fromJson),
+    SyncTable(db.rooms, RoomRow.fromJson),
+    SyncTable(db.reservations, ReservationRow.fromJson),
+    SyncTable(db.reservationPayments, ReservationPaymentRow.fromJson),
   ])
     t.name: t,
 };
@@ -314,7 +319,8 @@ class SyncApplier {
           'stock_movements' ||
           'inventory_counts' ||
           'inventory_count_lines' ||
-          'loyalty_transactions':
+          'loyalty_transactions' ||
+          'reservation_payments':
         // Données en ajout seul : jamais modifiées après coup.
         if (existing != null) {
           return const _Verdict.skip('donnée en ajout seul');
@@ -328,8 +334,52 @@ class SyncApplier {
             return const _Verdict.reject('Paiement sur un ticket annulé.');
           }
         }
+      case 'reservations':
+        // Deux appareils hors ligne peuvent réserver la même chambre : la
+        // caisse serveur garde la première réservation reçue.
+        if (_holdsRoom(incoming) &&
+            (existing == null || !_sameStay(existing, incoming)) &&
+            await _overlappingReservation(incoming)) {
+          return const _Verdict.reject(
+            'Chambre déjà réservée sur ces dates (réservation faite sur un '
+            'autre appareil).',
+          );
+        }
     }
     return null;
+  }
+
+  static bool _holdsRoom(Map<String, Object?> r) =>
+      ReservationStatus.values.asNameMap()[r['status']]?.holdsRoom ?? false;
+
+  static bool _sameStay(Map<String, Object?> a, Map<String, Object?> b) =>
+      _holdsRoom(a) &&
+      a['roomId'] == b['roomId'] &&
+      a['arrivalDate'] == b['arrivalDate'] &&
+      a['departureDate'] == b['departureDate'];
+
+  Future<bool> _overlappingReservation(Map<String, Object?> r) async {
+    final t = _db.reservations;
+    DateTime date(String key) =>
+        driftRuntimeOptions.defaultSerializer.fromJson<DateTime>(r[key]);
+    final holding = [
+      for (final s in ReservationStatus.values)
+        if (s.holdsRoom) s.name,
+    ];
+    final other =
+        await (_db.select(t)
+              ..where(
+                (x) =>
+                    x.roomId.equals(r['roomId']! as String) &
+                    x.id.equals(r['id']! as String).not() &
+                    x.deletedAt.isNull() &
+                    x.status.isIn(holding) &
+                    x.arrivalDate.isSmallerThanValue(date('departureDate')) &
+                    x.departureDate.isBiggerThanValue(date('arrivalDate')),
+              )
+              ..limit(1))
+            .getSingleOrNull();
+    return other != null;
   }
 
   Future<int> _paidXaf(String orderId) {

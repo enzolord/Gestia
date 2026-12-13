@@ -15,6 +15,7 @@ enum AppDestination {
   ),
   inventory('/stocks', 'Stocks', Icons.inventory_2, Icons.inventory_2_outlined),
   customers('/clients', 'Clients', Icons.people, Icons.people_outline),
+  hotel('/hotel', 'Hôtel', Icons.hotel, Icons.hotel_outlined),
   reports('/rapports', 'Rapports', Icons.insights, Icons.insights_outlined);
 
   AppDestination(this.path, this.label, this.icon, this.outlinedIcon);

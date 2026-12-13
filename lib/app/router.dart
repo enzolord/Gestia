@@ -1,6 +1,7 @@
 import 'package:gestia/app/shell.dart';
 import 'package:gestia/core/ui/sync_status_indicator.dart';
 import 'package:gestia/features/customers/presentation/customers_page.dart';
+import 'package:gestia/features/hotel/presentation/hotel_page.dart';
 import 'package:gestia/features/inventory/presentation/inventory_page.dart';
 import 'package:gestia/features/kitchen/presentation/kitchen_page.dart';
 import 'package:gestia/features/network/presentation/network_page.dart';
@@ -27,6 +28,7 @@ GoRouter buildRouter() => GoRouter(
                   AppDestination.kitchen => const KitchenPage(),
                   AppDestination.inventory => const InventoryPage(),
                   AppDestination.customers => const CustomersPage(),
+                  AppDestination.hotel => const HotelPage(),
                   AppDestination.reports => const ReportsPage(),
                 },
               ),
