@@ -2,11 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestia/core/providers.dart';
 import 'package:gestia/core/time/clock.dart';
+import 'package:gestia/features/hotel/domain/folio.dart';
 import 'package:gestia/features/hotel/domain/hotel.dart';
 import 'package:gestia/features/hotel/domain/hotel_enums.dart';
 import 'package:gestia/features/hotel/domain/stay_period.dart';
 import 'package:gestia/features/hotel/presentation/hotel_page.dart';
 import 'package:gestia/features/hotel/presentation/hotel_providers.dart';
+import 'package:gestia/features/hotel/presentation/widgets/folio_sheet.dart';
+import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -83,5 +86,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Reste 20 000 FCFA'), findsOneWidget);
     expect(find.textContaining('13 déc. → 15 déc. (2 nuits)'), findsOneWidget);
+  });
+
+  testWidgets('note du séjour : départ bloqué tant qu’il reste à payer', (
+    tester,
+  ) async {
+    final inHouse = Reservation(
+      id: 'a',
+      reference: 'RC1-0001',
+      roomId: 'r1',
+      roomNumber: '101',
+      guestName: 'Awa Ngono',
+      stay: awa.stay,
+      adults: 1,
+      status: ReservationStatus.checkedIn,
+      source: ReservationSource.phone,
+      nightlyRateXaf: 15000,
+      createdAt: DateTime.utc(2026, 12),
+    );
+    final folio = Folio(
+      reservation: inHouse,
+      charges: [
+        FolioCharge(
+          label: 'Hébergement',
+          amountXaf: 30000,
+          date: DateTime.utc(2026, 12, 13),
+        ),
+        FolioCharge(
+          label: 'Ticket C1-0004',
+          amountXaf: 6500,
+          date: DateTime.utc(2026, 12, 13),
+          orderId: 'o1',
+        ),
+      ],
+      payments: [
+        ReservationPayment(
+          id: 'p',
+          method: PaymentMethod.cash,
+          amountXaf: 10000,
+          createdAt: DateTime.utc(2026, 12, 13),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          folioProvider.overrideWith((ref, _) => Stream.value(folio)),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: FolioSheet(reservationId: 'a')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ticket C1-0004'), findsOneWidget);
+    expect(find.text('36 500 FCFA'), findsOneWidget);
+    expect(find.text('26 500 FCFA'), findsOneWidget);
+    final depart = tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('Départ'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    );
+    expect(depart.onPressed, isNull);
   });
 }

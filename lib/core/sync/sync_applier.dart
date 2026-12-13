@@ -90,6 +90,8 @@ Map<String, SyncTable> syncTables(AppDatabase db) => {
     SyncTable(db.reservationPayments, ReservationPaymentRow.fromJson),
     SyncTable(db.roomStatuses, RoomStatusRow.fromJson),
     SyncTable(db.housekeepingTasks, HousekeepingTaskRow.fromJson),
+    SyncTable(db.guestRegistrations, GuestRegistrationRow.fromJson),
+    SyncTable(db.roomCharges, RoomChargeRow.fromJson),
   ])
     t.name: t,
 };
@@ -347,7 +349,8 @@ class SyncApplier {
           'inventory_counts' ||
           'inventory_count_lines' ||
           'loyalty_transactions' ||
-          'reservation_payments':
+          'reservation_payments' ||
+          'room_charges':
         // Données en ajout seul : jamais modifiées après coup.
         if (existing != null) {
           return const _Verdict.skip('donnée en ajout seul');

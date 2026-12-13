@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:gestia/core/providers.dart';
 import 'package:gestia/features/hotel/data/drift_hotel_repository.dart';
+import 'package:gestia/features/hotel/domain/folio.dart';
 import 'package:gestia/features/hotel/domain/hotel.dart';
 import 'package:gestia/features/hotel/domain/stay_period.dart';
 import 'package:meta/meta.dart';
@@ -70,3 +71,15 @@ class PlanningStart extends Notifier<DateTime> {
 
   void today() => state = build();
 }
+
+/// Clients en séjour (choix de la chambre depuis la caisse).
+final inHouseProvider = StreamProvider<List<Reservation>>((ref) async* {
+  final repository = await ref.watch(hotelRepositoryProvider.future);
+  yield* repository.watchInHouse();
+});
+
+final StreamProviderFamily<Folio?, String> folioProvider =
+    StreamProvider.family<Folio?, String>((ref, id) async* {
+      final repository = await ref.watch(hotelRepositoryProvider.future);
+      yield* repository.watchFolio(id);
+    });
