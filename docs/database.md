@@ -1,8 +1,8 @@
 # Base de données
 
-SQLite locale sur chaque appareil, via drift. Schéma **v9** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
+SQLite locale sur chaque appareil, via drift. Schéma **v10** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
 
-## Tables (v9)
+## Tables (v10)
 
 | Table | Module | Rôle |
 |---|---|---|
@@ -35,6 +35,8 @@ SQLite locale sur chaque appareil, via drift. Schéma **v9** (`AppDatabase.lates
 | `rooms` | hotel | Chambres (v9) : numéro unique parmi les chambres actives, type, étage, remarques. Retrait logique (`deletedAt`) refusé tant qu'une réservation l'occupe |
 | `reservations` | hotel | Réservations (v9) : numéro `R<préfixe>-0001`, chambre, client CRM lié par le téléphone, `arrivalDate` incluse et `departureDate` exclue (jours à minuit UTC), adultes, enfants, statut (`confirmed`, `checkedIn`, `checkedOut`, `cancelled`, `noShow`), canal, tarif par nuit figé |
 | `reservation_payments` | hotel | Acomptes en ajout seul (v9) : moyen, `amountXaf` > 0, référence Mobile Money obligatoire. Modification et suppression refusées par déclencheurs |
+| `room_statuses` | housekeeping | État de ménage d'une chambre (v10), une ligne par chambre (identifiant = celui de la chambre) : `ready`, `dirty`, `cleaning`, `outOfService` (motif). Sans ligne : prête. Un départ postérieur au dernier changement rend la chambre sale |
+| `housekeeping_tasks` | housekeeping | Tâches de ménage (v10) : chambre, jour (minuit UTC), nature (`departure`, `stayOver`, `deepClean`), statut (`pending`, `inProgress`, `done`, `cancelled`), personne, remarques, début et fin |
 | `outbound_messages` | customers | File SMS / WhatsApp propre à l'appareil, **jamais synchronisée** : canal, finalité (`transactional`, `marketing`), statut, essais (v6) |
 
 ## Conventions
@@ -66,10 +68,11 @@ SQLite locale sur chaque appareil, via drift. Schéma **v9** (`AppDatabase.lates
 | v7 | Audit, facturation et rapports : tables `audit_entries`, `business_profiles`, `invoices`, `e_invoice_submissions`, index `idx_audit_device_seq` (unique), `idx_audit_created`, `idx_invoices_series_seq` (unique), `idx_invoices_order`, `idx_orders_closed_at`, déclencheurs `trg_audit_entries_no_update/delete`, `trg_invoices_no_update/delete`. Ajouts seulement |
 | v8 | Avoirs et clôture Z : tables `credit_notes`, `z_reports`, `z_report_items`, index `idx_credit_notes_series_seq` (unique), `idx_credit_notes_invoice`, `idx_z_reports_series_seq` (unique), `idx_z_report_items_report`, déclencheurs d'inaltérabilité des nouvelles tables et de verrouillage des tickets clôturés. Nouvelles valeurs d'énumération : `stock_movements.reason` = `returned`, `loyalty_transactions.kind` = `reversal`, `audit_entries.action` = `zReportClosed`. Ajouts seulement |
 | v9 | Gestia Hôtel : tables `room_types`, `rooms`, `reservations`, `reservation_payments`, index `idx_rooms_type`, `idx_reservations_room_dates`, `idx_reservations_customer`, `idx_reservations_reference`, `idx_reservation_payments_reservation`, déclencheurs `trg_reservation_payments_no_update/delete`. Nouvelle valeur d'énumération : `audit_entries.action` = `reservationCancelled`. Ajouts seulement |
+| v10 | Ménage et état des chambres : tables `room_statuses`, `housekeeping_tasks`, index `idx_room_statuses_room` (unique), `idx_housekeeping_tasks_day`, `idx_housekeeping_tasks_staff`. Nouvelles valeurs d'énumération : `audit_entries.action` = `roomOutOfService`, `roomBackInService` ; `staff_members.role` = `housekeeper`. Ajouts seulement |
 
 ## Index
 
-`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`), `idx_momo_tx_order`, `idx_momo_tx_status`, `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`, `idx_orders_customer`, `idx_loyalty_customer`, `idx_loyalty_order`, `idx_messages_status`, `idx_audit_device_seq`, `idx_audit_created`, `idx_invoices_series_seq`, `idx_invoices_order`, `idx_orders_closed_at`, `idx_credit_notes_series_seq`, `idx_credit_notes_invoice`, `idx_z_reports_series_seq`, `idx_z_report_items_report`, `idx_rooms_type`, `idx_reservations_room_dates`, `idx_reservations_customer`, `idx_reservations_reference`, `idx_reservation_payments_reservation`. Créés dans `onCreate` via `_createIndexes`.
+`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`), `idx_momo_tx_order`, `idx_momo_tx_status`, `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`, `idx_orders_customer`, `idx_loyalty_customer`, `idx_loyalty_order`, `idx_messages_status`, `idx_audit_device_seq`, `idx_audit_created`, `idx_invoices_series_seq`, `idx_invoices_order`, `idx_orders_closed_at`, `idx_credit_notes_series_seq`, `idx_credit_notes_invoice`, `idx_z_reports_series_seq`, `idx_z_report_items_report`, `idx_rooms_type`, `idx_reservations_room_dates`, `idx_reservations_customer`, `idx_reservations_reference`, `idx_reservation_payments_reservation`, `idx_room_statuses_room`, `idx_housekeeping_tasks_day`, `idx_housekeeping_tasks_staff`. Créés dans `onCreate` via `_createIndexes`.
 
 ## Modifier le schéma
 

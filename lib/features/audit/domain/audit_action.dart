@@ -25,7 +25,13 @@ enum AuditAction {
   mobileMoneyVerified('Paiement Mobile Money vérifié à la main'),
 
   /// Réservation d'hôtel annulée (numéro, chambre, acomptes reçus, motif).
-  reservationCancelled('Annulation de réservation');
+  reservationCancelled('Annulation de réservation'),
+
+  /// Chambre mise hors service (numéro, motif) : elle sort de la vente.
+  roomOutOfService('Chambre hors service'),
+
+  /// Chambre remise en service (numéro, durée hors service).
+  roomBackInService('Chambre remise en service');
 
   AuditAction(this.label);
 

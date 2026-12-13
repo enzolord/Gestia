@@ -9,6 +9,8 @@ import 'package:gestia/features/customers/domain/loyalty.dart';
 import 'package:gestia/features/customers/domain/messaging.dart';
 import 'package:gestia/features/hotel/data/hotel_tables.dart';
 import 'package:gestia/features/hotel/domain/hotel_enums.dart';
+import 'package:gestia/features/housekeeping/data/housekeeping_tables.dart';
+import 'package:gestia/features/housekeeping/domain/housekeeping_enums.dart';
 import 'package:gestia/features/inventory/data/inventory_tables.dart';
 import 'package:gestia/features/inventory/domain/stock_enums.dart';
 import 'package:gestia/features/invoicing/data/invoice_tables.dart';
@@ -65,13 +67,15 @@ part 'app_database.g.dart';
     Rooms,
     Reservations,
     ReservationPayments,
+    RoomStatuses,
+    HousekeepingTasks,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 9;
+  static const latestSchemaVersion = 10;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -208,9 +212,24 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v10 : ménage et état des chambres. Ajouts seulement.
+        from9To10: (m, schema) async {
+          await m.createTable(schema.roomStatuses);
+          await m.createTable(schema.housekeepingTasks);
+          for (final sql in _housekeepingIndexes) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
+
+  /// Index du ménage (v10).
+  static const _housekeepingIndexes = [
+    'CREATE UNIQUE INDEX idx_room_statuses_room ON room_statuses (room_id)',
+    'CREATE INDEX idx_housekeeping_tasks_day ON housekeeping_tasks (day, room_id)',
+    'CREATE INDEX idx_housekeeping_tasks_staff ON housekeeping_tasks (assigned_staff_id)',
+  ];
 
   /// Index des chambres et réservations (v9).
   static const _hotelIndexes = [
@@ -340,6 +359,7 @@ class AppDatabase extends _$AppDatabase {
       ..._reportingIndexes,
       ..._closingIndexes,
       ..._hotelIndexes,
+      ..._housekeepingIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);
