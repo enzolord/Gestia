@@ -156,6 +156,7 @@ class InvoiceDocument {
     this.customerName,
     this.customerNiu,
     this.staffName,
+    this.stay,
   });
 
   factory InvoiceDocument.fromJson(Map<String, Object?> json) {
@@ -173,6 +174,7 @@ class InvoiceDocument {
       customerName: json['customerName'] as String?,
       customerNiu: json['customerNiu'] as String?,
       staffName: json['staffName'] as String?,
+      stay: json['stay'] as String?,
       lines: list('lines').map(InvoiceLine.fromJson).toList(),
       payments: list('payments').map(InvoicePayment.fromJson).toList(),
       tax: TaxBreakdown(
@@ -186,7 +188,12 @@ class InvoiceDocument {
 
   final String number;
   final DateTime issuedAt;
+
+  /// Ticket facturé, ou numéro de réservation pour une facture de séjour.
   final String ticketNumber;
+
+  /// Séjour facturé (réservation, chambre, dates), `null` pour un ticket.
+  final String? stay;
   final InvoiceSeller seller;
   final String? customerName;
   final String? customerNiu;
@@ -195,6 +202,12 @@ class InvoiceDocument {
   final List<InvoicePayment> payments;
   final TaxBreakdown tax;
 
+  /// Pièce d'origine, telle qu'imprimée sous la date.
+  String get sourceLine =>
+      stay == null ? 'Ticket : $ticketNumber' : 'Séjour : $stay';
+
+  // La clé `stay` n'apparaît que pour un séjour : le contenu scellé des
+  // factures de ticket reste identique.
   Map<String, Object?> toJson() => {
     'number': number,
     'issuedAt': issuedAt.toUtc().toIso8601String(),
@@ -203,6 +216,7 @@ class InvoiceDocument {
     'customerName': customerName,
     'customerNiu': customerNiu,
     'staffName': staffName,
+    if (stay != null) 'stay': stay,
     'lines': [for (final l in lines) l.toJson()],
     'payments': [for (final p in payments) p.toJson()],
     'tax': {

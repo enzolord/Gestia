@@ -89,7 +89,7 @@ abstract final class InvoicePdf {
                     ),
                   ),
                   pw.Text('Date : ${InvoiceMentions.date(d.issuedAt)}'),
-                  pw.Text('Ticket : ${d.ticketNumber}'),
+                  pw.Text(d.sourceLine),
                   if (d.staffName != null)
                     pw.Text('Servi par : ${d.staffName}'),
                 ],

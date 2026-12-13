@@ -9,6 +9,7 @@ import 'package:gestia/features/hotel/domain/stay_period.dart';
 import 'package:gestia/features/hotel/presentation/hotel_page.dart';
 import 'package:gestia/features/hotel/presentation/hotel_providers.dart';
 import 'package:gestia/features/hotel/presentation/widgets/folio_sheet.dart';
+import 'package:gestia/features/invoicing/presentation/invoicing_providers.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -149,5 +150,55 @@ void main() {
       ),
     );
     expect(depart.onPressed, isNull);
+  });
+
+  testWidgets('client parti : la note propose la facture du séjour', (
+    tester,
+  ) async {
+    final folio = Folio(
+      reservation: Reservation(
+        id: 'a',
+        reference: 'RC1-0001',
+        roomId: 'r1',
+        roomNumber: '101',
+        guestName: 'Awa Ngono',
+        stay: awa.stay,
+        adults: 1,
+        status: ReservationStatus.checkedOut,
+        source: ReservationSource.phone,
+        nightlyRateXaf: 15000,
+        paidXaf: 30000,
+        createdAt: DateTime.utc(2026, 12),
+      ),
+      charges: [
+        FolioCharge(
+          label: 'Hébergement',
+          amountXaf: 30000,
+          date: DateTime.utc(2026, 12, 13),
+        ),
+      ],
+      payments: [
+        ReservationPayment(
+          id: 'p',
+          method: PaymentMethod.cash,
+          amountXaf: 30000,
+          createdAt: DateTime.utc(2026, 12, 13),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          folioProvider.overrideWith((ref, _) => Stream.value(folio)),
+          stayInvoiceProvider.overrideWith((ref, _) => Stream.value(null)),
+        ],
+        child: const MaterialApp(
+          home: Scaffold(body: FolioSheet(reservationId: 'a')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stay-invoice-issue')), findsOneWidget);
+    expect(find.text('Départ'), findsNothing);
   });
 }

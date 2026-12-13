@@ -31,17 +31,24 @@ class ClosedZReport {
 /// Pièces pas encore clôturées, et le rapport qu'elles produiraient.
 @immutable
 class _Pending {
-  const _Pending(this.document, this.orderIds, this.creditNoteIds);
+  const _Pending(
+    this.document,
+    this.orderIds,
+    this.creditNoteIds,
+    this.receptionPaymentIds,
+  );
 
   final ZReportDocument document;
   final List<String> orderIds;
   final List<String> creditNoteIds;
+  final List<String> receptionPaymentIds;
 }
 
 /// Clôture Z : arrêté séquentiel et inaltérable des ventes.
 ///
-/// Chaque clôture couvre les tickets clos (payés ou annulés) et les avoirs
-/// pas encore couverts par un Z, quel que soit l'appareil d'origine : un
+/// Chaque clôture couvre les tickets clos (payés ou annulés), les avoirs et
+/// les paiements de la réception (acomptes, soldes de séjour) pas encore
+/// couverts par un Z, quel que soit l'appareil d'origine : un
 /// ticket synchronisé en retard tombe dans la clôture suivante, jamais
 /// dans l'oubli. Une fois clôturés, les tickets, leurs lignes et leurs
 /// paiements sont figés par des déclencheurs SQLite.
@@ -59,6 +66,7 @@ class DriftClosingRepository {
   static const _numberDigits = 6;
   static const ordersTable = 'orders';
   static const creditNotesTable = 'credit_notes';
+  static const receptionPaymentsTable = 'reservation_payments';
 
   final AppDatabase _db;
   final IdGenerator _ids;
@@ -177,6 +185,12 @@ class DriftClosingRepository {
               entityTable: creditNotesTable,
               entityId: id,
             ),
+          for (final id in pending.receptionPaymentIds)
+            ZReportItemsCompanion.insert(
+              zReportId: row.id,
+              entityTable: receptionPaymentsTable,
+              entityId: id,
+            ),
         ]);
       });
       await _outbox.record(
@@ -195,6 +209,7 @@ class DriftClosingRepository {
           'number': d.number,
           'tickets': d.ticketCount,
           'creditNotes': d.creditNoteCount,
+          'receptionPayments': d.receptionCount,
           'expectedCashXaf': d.expectedCashXaf,
           'countedCashXaf': d.countedCashXaf,
           'cashVarianceXaf': d.cashVarianceXaf,
@@ -281,6 +296,15 @@ class DriftClosingRepository {
               )
               ..orderBy([(c) => OrderingTerm.asc(c.issuedAt)]))
             .get();
+    final receptionPayments =
+        await (_db.select(_db.reservationPayments)
+              ..where(
+                (p) =>
+                    p.deletedAt.isNull() &
+                    notClosed(p.id, receptionPaymentsTable),
+              )
+              ..orderBy([(p) => OrderingTerm.asc(p.createdAt)]))
+            .get();
 
     final profile = await (_db.select(
       _db.businessProfiles,
@@ -331,11 +355,20 @@ class DriftClosingRepository {
       countedCashXaf: countedCashXaf,
       previousGrandTotalXaf: last?.grandTotalXaf ?? 0,
       cashLabel: PaymentMethod.cash.label,
+      reception: [
+        for (final p in receptionPayments)
+          ZReceptionPayment(
+            method: p.method.label,
+            amountXaf: p.amountXaf,
+            isCash: p.method == PaymentMethod.cash,
+          ),
+      ],
     );
     return _Pending(
       document,
       [for (final o in orders) o.id],
       [for (final n in notes) n.id],
+      [for (final p in receptionPayments) p.id],
     );
   }
 

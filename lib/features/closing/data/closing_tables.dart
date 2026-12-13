@@ -39,7 +39,7 @@ class ZReports extends Table with SyncColumns {
 class ZReportItems extends Table {
   TextColumn get zReportId => text().references(ZReports, #id)();
 
-  /// `orders` ou `credit_notes`.
+  /// `orders`, `credit_notes` ou `reservation_payments` (v13).
   TextColumn get entityTable => text()();
   TextColumn get entityId => text()();
 

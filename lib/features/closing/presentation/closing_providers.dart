@@ -34,6 +34,7 @@ final pendingZReportProvider = StreamProvider<ZReportDocument>((ref) async* {
           db.orders,
           db.payments,
           db.creditNotes,
+          db.reservationPayments,
           db.zReports,
         ]),
       )

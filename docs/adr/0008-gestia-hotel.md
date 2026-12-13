@@ -20,6 +20,6 @@ Des hôtels et hôtels-restaurants du Cameroun ont les mêmes besoins de fond qu
 
 ## Conséquences
 - Schémas v9 et v11, ajouts seulement.
-- Dans le rapport Z de la caisse, « Sur la chambre » apparaît comme un moyen de paiement à part (pas d'espèces attendues). Les encaissements de la réception (`reservation_payments`) et la facture conforme de l'hébergement relèvent des rapports hôteliers, module suivant.
+- Dans le rapport Z de la caisse, « Sur la chambre » apparaît comme un moyen de paiement à part (pas d'espèces attendues). Les encaissements de la réception et la facture conforme du séjour : voir ADR 0010.
 - L'onglet Hôtel est visible sur tous les appareils ; un réglage pour le masquer dans les restaurants sans hébergement viendra avec le paramétrage de l'établissement.
 - Les acomptes Mobile Money sont saisis avec leur référence ; la demande de paiement SasPay rattachée à une réservation viendra avec la note unique.

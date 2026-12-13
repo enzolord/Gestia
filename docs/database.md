@@ -1,8 +1,8 @@
 # Base de données
 
-SQLite locale sur chaque appareil, via drift. Schéma **v12** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
+SQLite locale sur chaque appareil, via drift. Schéma **v13** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
 
-## Tables (v12)
+## Tables (v13)
 
 | Table | Module | Rôle |
 |---|---|---|
@@ -26,10 +26,10 @@ SQLite locale sur chaque appareil, via drift. Schéma **v12** (`AppDatabase.late
 | `loyalty_transactions` | customers | Journal des points en ajout seul : `kind` (`earn`, `redeem`, `adjustment`), `points` signés, ticket lié (v6) |
 | `audit_entries` | audit | Journal d'audit en ajout seul (v7) : `sequence` continue et chaîne SHA-256 (`previous_hash`, `hash`) par appareil, action, montant, motif, détails JSON. Modification et suppression refusées par déclencheurs |
 | `business_profiles` | invoicing | Identité légale (v7), ligne `main` : raison sociale, NIU, RCCM, adresse, régime fiscal (`flat`, `simplified`, `real`) |
-| `invoices` | invoicing | Factures (v7) : série d'appareil + séquence continue (`FC1-000001`), ticket, totaux HT / TVA / TTC, contenu figé (JSON canonique) scellé par `content_hash` chaîné. Modification et suppression refusées par déclencheurs |
+| `invoices` | invoicing | Factures (v7) : série d'appareil + séquence continue (`FC1-000001`), ticket ou séjour (`reservation_id`, v13, exactement l'un des deux, une facture par séjour), totaux HT / TVA / TTC, contenu figé (JSON canonique) scellé par `content_hash` chaîné. Modification et suppression refusées par déclencheurs |
 | `credit_notes` | invoicing | Avoirs (v8) : série + séquence continue (`AC1-000001`), facture et ticket liés, responsable (`authorized_by`), motif, moyen de remboursement, retour en stock, totaux HT / TVA / TTC, contenu figé scellé et chaîné. Modification et suppression refusées par déclencheurs |
 | `z_reports` | closing | Rapports Z de clôture (v8) : série + séquence continue (`ZC1-000001`), période, auteur, ventes nettes, espèces attendues et comptées, grand total perpétuel, contenu figé scellé et chaîné. Modification et suppression refusées |
-| `z_report_items` | closing | Pièces couvertes par un Z (`orders` ou `credit_notes`), propre à l'appareil qui clôture, **jamais synchronisée** (v8). Un ticket lié, ses lignes et ses paiements deviennent inaltérables |
+| `z_report_items` | closing | Pièces couvertes par un Z (`orders`, `credit_notes` ou, depuis v13, `reservation_payments`), propre à l'appareil qui clôture, **jamais synchronisée** (v8). Un ticket lié, ses lignes et ses paiements deviennent inaltérables |
 | `e_invoice_submissions` | invoicing | File de transmission DGI propre à l'appareil, **jamais synchronisée** (v7) : statut, essais, référence plateforme |
 | `room_types` | hotel | Types de chambres (v9) : nom, `nightlyRateXaf` >= 0, `capacity` > 0 |
 | `rooms` | hotel | Chambres (v9) : numéro unique parmi les chambres actives, type, étage, remarques. Retrait logique (`deletedAt`) refusé tant qu'une réservation l'occupe |
@@ -56,7 +56,7 @@ SQLite locale sur chaque appareil, via drift. Schéma **v12** (`AppDatabase.late
 - **Avoirs et clôtures** : une facture se corrige uniquement par un avoir. Un ticket couvert par un rapport Z ne change plus (déclencheurs `trg_orders_z_locked_*`, `trg_payments_z_locked_*`, `trg_order_lines_z_locked_*`) ; seul `kitchen_status` d'une ligne peut encore évoluer. Voir ADR 0007.
 - **Inaltérabilité** : `audit_entries`, `invoices`, `credit_notes`, `z_reports` et `z_report_items` sont protégées par des déclencheurs `BEFORE UPDATE/DELETE` (`RAISE(ABORT)`) ; la synchro ne réécrit jamais une ligne existante de ces tables. Voir ADR 0006.
 - **Réservations** : une chambre ne porte qu'une réservation `confirmed` ou `checkedIn` par nuit (arrivée incluse, départ exclu : un départ et une arrivée le même jour sont permis). Vérifié à la saisie et, pour les réservations faites hors ligne sur deux appareils, par la caisse serveur qui garde la première reçue. Voir ADR 0008.
-- **Note de séjour** : hébergement (nuits × tarif figé) + tickets mis sur la chambre (`room_charges`) − paiements de la réception (`reservation_payments`). Le départ exige une note soldée.
+- **Note de séjour** : hébergement (nuits × tarif figé) + tickets mis sur la chambre (`room_charges`) − paiements de la réception (`reservation_payments`). Le départ exige une note soldée. Après le départ, la note donne une facture conforme (v13) ; ses tickets ne se facturent plus à part. Les paiements de la réception entrent dans le Z suivant. Voir ADR 0010.
 - **Clés étrangères** activées (`PRAGMA foreign_keys = ON` à l'ouverture).
 - Énumérations stockées par nom (`textEnum`).
 
@@ -76,10 +76,11 @@ SQLite locale sur chaque appareil, via drift. Schéma **v12** (`AppDatabase.late
 | v10 | Ménage et état des chambres : tables `room_statuses`, `housekeeping_tasks`, index `idx_room_statuses_room` (unique), `idx_housekeeping_tasks_day`, `idx_housekeeping_tasks_staff`. Nouvelles valeurs d'énumération : `audit_entries.action` = `roomOutOfService`, `roomBackInService` ; `staff_members.role` = `housekeeper`. Ajouts seulement |
 | v11 | Séjour : `reservations.checked_in_at` et `checked_out_at`, tables `guest_registrations` et `room_charges`, index `idx_guest_registrations_reservation` (unique), `idx_room_charges_reservation`, `idx_room_charges_order` (unique), déclencheurs `trg_room_charges_no_update/delete`. Nouvelle valeur d'énumération : `payments.method` = `roomCharge`. Ajouts seulement |
 | v12 | Canaux de vente : tables `channel_feeds`, `channel_bookings`, index `idx_channel_feeds_room`, `idx_channel_bookings_uid` (unique), `idx_channel_bookings_reservation`. Ajouts seulement |
+| v13 | Facture de séjour : `invoices.order_id` facultatif, `invoices.reservation_id`, contrainte `CHECK` (ticket ou séjour), index `idx_invoices_reservation` (unique). Table `invoices` reconstruite par drift (données, index et déclencheurs conservés) |
 
 ## Index
 
-`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`), `idx_momo_tx_order`, `idx_momo_tx_status`, `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`, `idx_orders_customer`, `idx_loyalty_customer`, `idx_loyalty_order`, `idx_messages_status`, `idx_audit_device_seq`, `idx_audit_created`, `idx_invoices_series_seq`, `idx_invoices_order`, `idx_orders_closed_at`, `idx_credit_notes_series_seq`, `idx_credit_notes_invoice`, `idx_z_reports_series_seq`, `idx_z_report_items_report`, `idx_rooms_type`, `idx_reservations_room_dates`, `idx_reservations_customer`, `idx_reservations_reference`, `idx_reservation_payments_reservation`, `idx_room_statuses_room`, `idx_housekeeping_tasks_day`, `idx_housekeeping_tasks_staff`, `idx_guest_registrations_reservation`, `idx_room_charges_reservation`, `idx_room_charges_order`. Créés dans `onCreate` via `_createIndexes`.
+`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`), `idx_momo_tx_order`, `idx_momo_tx_status`, `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`, `idx_orders_customer`, `idx_loyalty_customer`, `idx_loyalty_order`, `idx_messages_status`, `idx_audit_device_seq`, `idx_audit_created`, `idx_invoices_series_seq`, `idx_invoices_order`, `idx_orders_closed_at`, `idx_credit_notes_series_seq`, `idx_credit_notes_invoice`, `idx_z_reports_series_seq`, `idx_z_report_items_report`, `idx_rooms_type`, `idx_reservations_room_dates`, `idx_reservations_customer`, `idx_reservations_reference`, `idx_reservation_payments_reservation`, `idx_room_statuses_room`, `idx_housekeeping_tasks_day`, `idx_housekeeping_tasks_staff`, `idx_guest_registrations_reservation`, `idx_room_charges_reservation`, `idx_room_charges_order`, `idx_invoices_reservation`. Créés dans `onCreate` via `_createIndexes`.
 
 ## Modifier le schéma
 

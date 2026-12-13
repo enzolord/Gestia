@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:gestia/core/database/app_database.dart';
 import 'package:gestia/core/providers.dart';
 import 'package:gestia/features/invoicing/data/drift_credit_note_repository.dart';
@@ -42,6 +43,13 @@ final issuedInvoicesProvider = StreamProvider<List<IssuedInvoice>>((
   final repository = await ref.watch(invoiceRepositoryProvider.future);
   yield* repository.watchInvoices();
 });
+
+/// Facture d'un séjour, `null` tant qu'il n'est pas facturé.
+final StreamProviderFamily<IssuedInvoice?, String> stayInvoiceProvider =
+    StreamProvider.family<IssuedInvoice?, String>((ref, reservationId) async* {
+      final repository = await ref.watch(invoiceRepositoryProvider.future);
+      yield* repository.watchStayInvoice(reservationId);
+    });
 
 final creditNoteRepositoryProvider = FutureProvider<DriftCreditNoteRepository>((
   ref,

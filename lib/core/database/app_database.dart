@@ -80,7 +80,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 12;
+  static const latestSchemaVersion = 13;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -251,9 +251,29 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v13 : facture de séjour. `invoices.order_id` devient facultatif
+        // et `reservation_id` apparaît : la table est reconstruite (copie
+        // à l'identique), ses index et déclencheurs d'inaltérabilité sont
+        // recréés par drift.
+        from12To13: (m, schema) async {
+          await m.alterTable(
+            TableMigration(
+              schema.invoices,
+              newColumns: [schema.invoices.reservationId],
+            ),
+          );
+          for (final sql in _stayInvoiceIndexes) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
+
+  /// Une seule facture par séjour (v13).
+  static const _stayInvoiceIndexes = [
+    'CREATE UNIQUE INDEX idx_invoices_reservation ON invoices (reservation_id)',
+  ];
 
   /// Index des canaux de vente (v12). Un événement d'un canal ne crée
   /// qu'une seule réservation.
@@ -415,6 +435,7 @@ class AppDatabase extends _$AppDatabase {
       ..._housekeepingIndexes,
       ..._channelIndexes,
       ..._stayIndexes,
+      ..._stayInvoiceIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);

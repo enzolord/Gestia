@@ -3,6 +3,7 @@
 
 import 'package:drift/drift.dart';
 import 'package:gestia/core/database/tables/sync_columns.dart';
+import 'package:gestia/features/hotel/data/hotel_tables.dart';
 import 'package:gestia/features/invoicing/domain/e_invoicing.dart';
 import 'package:gestia/features/invoicing/domain/tax_regime.dart';
 import 'package:gestia/features/pos/data/order_tables.dart';
@@ -40,7 +41,14 @@ class Invoices extends Table with SyncColumns {
 
   /// Numéro imprimé, unique (ex. `FC1-000042`).
   TextColumn get number => text().unique()();
-  TextColumn get orderId => text().references(Orders, #id)();
+
+  /// Ticket facturé, ou `null` pour une facture de séjour (v13).
+  TextColumn get orderId => text().nullable().references(Orders, #id)();
+
+  /// Séjour facturé (v13) : hébergement et tickets mis sur la chambre.
+  /// Exactement un de `orderId` et `reservationId` est renseigné.
+  TextColumn get reservationId =>
+      text().nullable().references(Reservations, #id)();
   DateTimeColumn get issuedAt => dateTime()();
   TextColumn get staffId => text().nullable()();
   IntColumn get totalExclTaxXaf => integer()();
@@ -51,6 +59,11 @@ class Invoices extends Table with SyncColumns {
   TextColumn get content => text()();
   TextColumn get previousHash => text()();
   TextColumn get contentHash => text()();
+
+  @override
+  List<String> get customConstraints => [
+    'CHECK ((order_id IS NULL) <> (reservation_id IS NULL))',
+  ];
 }
 
 /// File de transmission à la plateforme de facturation électronique de la

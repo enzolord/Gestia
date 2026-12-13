@@ -7,13 +7,15 @@ import 'package:gestia/features/hotel/domain/hotel_enums.dart';
 import 'package:gestia/features/hotel/presentation/hotel_actions.dart';
 import 'package:gestia/features/hotel/presentation/hotel_providers.dart';
 import 'package:gestia/features/hotel/presentation/widgets/reservation_sheet.dart';
+import 'package:gestia/features/invoicing/data/drift_invoice_repository.dart';
+import 'package:gestia/features/invoicing/presentation/invoices_tab.dart';
 import 'package:gestia/features/invoicing/presentation/invoicing_providers.dart';
 import 'package:gestia/features/invoicing/presentation/printable_preview_dialog.dart';
 import 'package:gestia/features/pos/domain/payment_method_label.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Note unique du séjour : hébergement, tickets mis sur la chambre,
-/// paiements, solde ; encaissement et départ.
+/// paiements, solde ; encaissement, départ et facture du séjour.
 class FolioSheet extends ConsumerWidget {
   const FolioSheet({required this.reservationId, super.key});
 
@@ -39,6 +41,10 @@ class FolioSheet extends ConsumerWidget {
     final r = folio.reservation;
     final p = GestiaPalette.of(context);
     final inHouse = r.status == ReservationStatus.checkedIn;
+    final checkedOut = r.status == ReservationStatus.checkedOut;
+    final invoice = checkedOut
+        ? ref.watch(stayInvoiceProvider(reservationId)).value
+        : null;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -94,6 +100,23 @@ class FolioSheet extends ConsumerWidget {
                     icon: const Icon(Icons.logout),
                     label: const Text('Départ'),
                   ),
+                if (checkedOut && invoice != null)
+                  FilledButton.icon(
+                    key: const Key('stay-invoice-open'),
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => InvoicePreviewDialog(invoice: invoice),
+                    ),
+                    icon: const Icon(Icons.description_outlined),
+                    label: Text('Facture ${invoice.row.number}'),
+                  )
+                else if (checkedOut)
+                  FilledButton.icon(
+                    key: const Key('stay-invoice-issue'),
+                    onPressed: () => _invoice(context, ref, folio),
+                    icon: const Icon(Icons.description_outlined),
+                    label: const Text('Émettre la facture'),
+                  ),
                 OutlinedButton.icon(
                   onPressed: () => _print(context, ref, folio),
                   icon: const Icon(Icons.receipt_long_outlined),
@@ -107,21 +130,45 @@ class FolioSheet extends ConsumerWidget {
     );
   }
 
-  Future<void> _checkOut(
+  /// Départ : la note reste ouverte pour émettre la facture du séjour.
+  Future<void> _checkOut(BuildContext context, WidgetRef ref, Folio folio) =>
+      runHotelAction(
+        context,
+        ref,
+        (repo) => repo.checkOut(folio.reservation.id),
+        success:
+            'Départ enregistré : chambre ${folio.reservation.roomNumber} '
+            'libérée. Émettez la facture du séjour.',
+      );
+
+  /// Facture conforme du séjour : numérotée, scellée, transmise à la DGI.
+  Future<void> _invoice(
     BuildContext context,
     WidgetRef ref,
     Folio folio,
   ) async {
-    final navigator = Navigator.of(context);
-    final ok = await runHotelAction(
-      context,
-      ref,
-      (repo) => repo.checkOut(folio.reservation.id),
-      success:
-          'Départ enregistré : chambre ${folio.reservation.roomNumber} '
-          'libérée.',
+    final messenger = ScaffoldMessenger.of(context);
+    final customer = await showDialog<(String, String)>(
+      context: context,
+      builder: (_) => InvoiceCustomerDialog(
+        initialName:
+            folio.registration?.fullName ?? folio.reservation.guestName,
+      ),
     );
-    if (ok) navigator.pop();
+    if (customer == null) return;
+    try {
+      final repository = await ref.read(invoiceRepositoryProvider.future);
+      final row = await repository.issueForStay(
+        folio.reservation.id,
+        customerName: customer.$1,
+        customerNiu: customer.$2,
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text('Facture ${row.number} émise.')),
+      );
+    } on InvoicingException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   void _print(BuildContext context, WidgetRef ref, Folio folio) {
