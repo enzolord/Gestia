@@ -92,6 +92,8 @@ Map<String, SyncTable> syncTables(AppDatabase db) => {
     SyncTable(db.housekeepingTasks, HousekeepingTaskRow.fromJson),
     SyncTable(db.guestRegistrations, GuestRegistrationRow.fromJson),
     SyncTable(db.roomCharges, RoomChargeRow.fromJson),
+    SyncTable(db.channelFeeds, ChannelFeedRow.fromJson),
+    SyncTable(db.channelBookings, ChannelBookingRow.fromJson),
   ])
     t.name: t,
 };
