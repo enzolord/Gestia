@@ -7,42 +7,78 @@ Deux niveaux : réseau local (V1) puis cloud PostgreSQL (à venir). Chaque appar
 | Élément | État |
 |---|---|
 | Journal `sync_outbox` + `OutboxRecorder` | en place |
-| Messages et encodage JSON (`sync_message.dart`) | en place, testés |
-| Interfaces `LocalServiceDiscovery`, `LocalSyncServer`, `LocalSyncClient` | en place |
-| Implémentation mDNS (`_gestia._tcp`) et serveur/client WebSocket | à venir |
-| Application des changements reçus, résolution de conflits | à venir |
+| Protocole versionné (`sync_message.dart`) | en place, testé |
+| Serveur WebSocket sur la caisse principale, clients (tablettes, cuisine, caisses secondaires) | en place |
+| Découverte automatique (annonce UDP) + adresse manuelle de secours | en place |
+| Application des changements reçus, idempotence, rattrapage, file d'attente | en place |
+| Règles anti-fraude appliquées par la caisse serveur | en place |
+| Réglages (écran « Réseau local », ouvert depuis la pastille d'état) | en place |
 | Synchro cloud PostgreSQL | à venir |
 
-## Transactional outbox
+## Topologie
 
-Chaque écriture métier appelle `OutboxRecorder.record(...)` **dans la même transaction** : table, `entityId`, opération (`upsert` / `delete`) et `payload` JSON. Aucune vente ne peut être perdue entre l'écriture locale et la synchro.
+Le PC de la caisse principale (rôle **serveur**) héberge un serveur WebSocket (`ws://<ip>:47600/gestia/sync`) et s'annonce toutes les 2 s par diffusion UDP (port 47601). Les autres appareils (rôle **appareil connecté**) l'écoutent et s'y connectent, sans saisie d'IP ni internet. Si le routeur bloque la diffusion, on saisit l'adresse de la caisse dans les réglages.
 
-- `pending({limit = 500})` : entrées avec `syncedAt` nul, par `seq` croissant.
-- `markSynced(seqs)` : renseigne `syncedAt` après accusé de réception.
+La caisse serveur est le point central : elle fait foi, relaie à chacun les modifications des autres et tient le journal commun. Sa panne coupe la synchro, pas la vente.
+
+## Sécurité
+
+- **Code réseau** du restaurant, identique sur tous les appareils (4 caractères minimum). Sans lui la caisse refuse l'appareil (`reject` `badNetworkKey`). Comparaison en temps constant.
+- Le trafic n'est pas chiffré en V1 (Wi-Fi du restaurant supposé protégé par WPA2) ; TLS avec certificat épinglé est prévu.
+
+## Journal (transactional outbox)
+
+Chaque écriture métier appelle `OutboxRecorder.record(...)` **dans la même transaction**. Aucune vente ne peut être perdue entre l'écriture locale et la synchro.
+
+- Sur un appareil connecté : `pending()` = modifications locales non confirmées ; `markSynced` après `ack`.
+- Sur la caisse serveur : le journal est aussi le **journal commun**. Chaque modification acceptée d'un appareil y est inscrite avec `originDeviceId` (relais). Chaque appareil garde son curseur (`sync_server_cursor` = `<id serveur>:<seq>`) et reçoit à la reconnexion tout ce qui suit, sauf ses propres modifications.
+- `sync_inbox` : modifications reçues pas encore applicables (ex. une ligne arrivée avant sa commande, clé étrangère manquante). Rejouées après chaque lot, 50 tentatives au plus.
 
 ## Protocole (WebSocket, JSON)
 
-Enveloppe : `{"v": 1, "type": "...", "payload": {...}}`. Une version inconnue ou un type inconnu lève une `FormatException`.
+Enveloppe figée : `{"v": 1, "type": "...", "payload": {...}}`. Une enveloppe d'une autre version lève une `FormatException`.
 
-| Type | Contenu | Rôle |
+| Type | Sens | Contenu |
 |---|---|---|
-| `hello` | `deviceId`, `schemaVersion` | Présentation à la connexion ; synchro seulement si les schémas sont identiques |
-| `changes` | `changes[]` : `seq`, `table`, `entityId`, `op`, `data` | Envoi d'un lot de modifications |
-| `ack` | `seqs[]` | Le destinataire confirme les `seq` appliqués ; l'émetteur les marque synchronisés |
+| `hello` | appareil → caisse | `deviceId`, `schemaVersion`, `minProtocol`, `maxProtocol`, `appVersion`, `networkKey`, `cursor` |
+| `welcome` | caisse → appareil | `serverDeviceId`, `protocol` retenu, `schemaVersion`, `appVersion` |
+| `reject` | caisse → appareil | `code` (`badNetworkKey`, `protocolMismatch`, `invalidHello`), `reason` lisible ; puis fermeture |
+| `changes` | les deux sens | `changes[]` : `seq`, `table`, `entityId`, `op`, `data` (`seq = 0` : correction hors journal) |
+| `ack` | les deux sens | `seqs[]` traités, `rejected[]` : `{seq, reason}` refusés par la caisse |
 
-Flux : `hello` -> chaque côté pousse ses `changes` -> `ack`. L'application doit être idempotente (une entrée rejouée ne change rien).
+Flux : `hello` → `welcome` → la caisse envoie le rattrapage puis le direct, l'appareil pousse son journal par lots de 200 (un lot en vol à la fois) → `ack`.
 
-## Conflits (V1)
+## Versions différentes de l'application
 
-- Entités modifiables : **dernier écrit gagne** sur `updatedAt`.
-- Données en ajout seul (`stock_movements`, `payments`) : jamais modifiées, seulement insérées ; pas de conflit possible.
-- Suppression : logique (`deletedAt`), propagée comme un `upsert`.
-- Numéros de ticket préfixés par l'appareil pour éviter les collisions hors ligne.
+- **Protocole négocié** : chaque appareil annonce l'intervalle qu'il comprend, la caisse retient la plus haute version commune (`SyncProtocol.negotiate`). Sans version commune : refus avec « mettez à jour l'application ». Actuellement : versions 2 à 2.
+- **Messages** : un type inconnu devient `UnknownMessage` et est ignoré ; un champ inconnu est ignoré ; un champ absent prend sa valeur par défaut.
+- **Données** : la version reçue est fusionnée sur la ligne existante. Un appareil plus ancien (colonne absente) ne l'efface pas ; un appareil plus récent (colonne ou table inconnue) est relayé tel quel par la caisse, qui conserve les champs qu'elle ne connaît pas pour les appareils qui les comprennent.
+- Règle pour les évolutions : ajout de colonnes nullables ou de tables = compatible ; renommage, suppression ou changement de sens = nouvelle version de protocole.
+
+## Conflits et anti-fraude
+
+Sur la caisse serveur (autorité) :
+
+- Entités modifiables : **dernier écrit gagne** sur `updatedAt` ; une version plus ancienne est écartée et l'émetteur reçoit la version qui fait foi.
+- **Ticket clos** (`paid`, `cancelled`) : plus aucune modification ni ajout de ligne.
+- **Ligne partie en cuisine** (`sentToKitchenAt` renseigné) : seul `kitchenStatus` peut encore changer (quantité, prix, suppression refusés).
+- **Encaissement** : un ticket ne passe à `paid` que si les paiements reçus couvrent son total.
+- `payments`, `stock_movements` : ajout seul, jamais modifiés ; pas de paiement sur un ticket annulé.
+- Une modification refusée est accusée (pour ne pas boucler), signalée dans `ack.rejected` et corrigée chez l'émetteur : la caisse renvoie sa version, ou, pour une création refusée, la ligne marquée supprimée.
+
+Sur un appareil connecté (réplique) : la version de la caisse fait foi, sauf si une modification locale de la même entité attend encore son `ack` (elle passera par l'arbitrage de la caisse).
+
+## Limites connues (V1)
+
+- Le dernier-écrit-gagne dépend des horloges des appareils (à surveiller ; voir feuille de route).
+- Numéros de ticket : chaque appareil doit avoir son préfixe (`pos_ticket_prefix`, `C1` par défaut) ; réglage dans l'interface à venir avec le module Personnel/Paramètres.
+- La carte doit être saisie sur la caisse serveur : elle est ensuite diffusée aux autres appareils.
+- Le web ne peut pas héberger ni joindre le serveur local (pas de sockets) : il reste hors ligne.
+- Windows demande d'autoriser l'application dans le pare-feu au premier démarrage du serveur.
 
 ## Feuille de route
 
-1. mDNS + serveur/client WebSocket (réseau local).
-2. Application des changements entrants, idempotence, rattrapage à la reconnexion.
-3. Gestion de l'horloge des appareils (dérive) pour le LWW.
+1. Écran cuisine (KDS) branché sur les lignes synchronisées.
+2. Mesure de la dérive d'horloge (heure envoyée dans `hello`) pour fiabiliser le LWW.
+3. TLS sur le réseau local.
 4. Synchro de la caisse principale vers PostgreSQL cloud.
-5. Migration de schéma coordonnée entre appareils.

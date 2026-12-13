@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Réseau local : synchro avec la caisse serveur (WebSocket, annonce UDP). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="gestia"
         android:name="${applicationName}"

@@ -9,6 +9,7 @@ import 'generated/schema.dart';
 
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
+import 'generated/schema_v3.dart' as v3;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -117,6 +118,36 @@ void main() {
         expect(lines.single.id, 'line-1');
         expect(lines.single.quantity, 2);
         expect(lines.single.sentToKitchenAt, isNull);
+      },
+    );
+  });
+
+  test('v2 -> v3 garde le journal de synchro en attente', () async {
+    final at = DateTime.utc(2026, 12, 1).toIso8601String();
+    await verifier.testWithDataIntegrity(
+      oldVersion: 2,
+      newVersion: 3,
+      createOld: v2.DatabaseAtV2.new,
+      createNew: v3.DatabaseAtV3.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.syncOutbox,
+          v2.SyncOutboxCompanion.insert(
+            entityTable: 'orders',
+            entityId: 'order-1',
+            operation: 'upsert',
+            payload: '{}',
+            createdAt: at,
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        final entries = await newDb.select(newDb.syncOutbox).get();
+        expect(entries.single.entityId, 'order-1');
+        expect(entries.single.originDeviceId, isNull);
+        expect(entries.single.syncedAt, isNull);
+        expect(await newDb.select(newDb.syncInbox).get(), isEmpty);
       },
     );
   });
