@@ -4764,26 +4764,6 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
-          },
-          {
-            "name": "checked_in_at",
-            "getter_name": "checkedInAt",
-            "moor_type": "dateTime",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "checked_out_at",
-            "getter_name": "checkedOutAt",
-            "moor_type": "dateTime",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -4945,11 +4925,12 @@
     {
       "id": 31,
       "references": [
-        29
+        28,
+        4
       ],
       "type": "table",
       "data": {
-        "name": "guest_registrations",
+        "name": "room_statuses",
         "was_declared_in_moor": false,
         "columns": [
           {
@@ -5003,14 +4984,14 @@
             "dsl_features": []
           },
           {
-            "name": "reservation_id",
-            "getter_name": "reservationId",
+            "name": "room_id",
+            "getter_name": "roomId",
             "moor_type": "string",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES reservations (id)",
+            "defaultConstraints": "REFERENCES rooms (id)",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES reservations (id)"
+              "sqlite": "REFERENCES rooms (id)"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -5018,7 +4999,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "reservations",
+                    "table": "rooms",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -5029,82 +5010,8 @@
             ]
           },
           {
-            "name": "full_name",
-            "getter_name": "fullName",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [
-              {
-                "allowed-lengths": {
-                  "min": 1,
-                  "max": 120
-                }
-              }
-            ]
-          },
-          {
-            "name": "nationality",
-            "getter_name": "nationality",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": [
-              {
-                "allowed-lengths": {
-                  "min": 1,
-                  "max": 60
-                }
-              }
-            ]
-          },
-          {
-            "name": "birth_date",
-            "getter_name": "birthDate",
-            "moor_type": "dateTime",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "birth_place",
-            "getter_name": "birthPlace",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "profession",
-            "getter_name": "profession",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "residence",
-            "getter_name": "residence",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "id_document_type",
-            "getter_name": "idDocumentType",
+            "name": "status",
+            "getter_name": "status",
             "moor_type": "string",
             "nullable": false,
             "customConstraints": null,
@@ -5112,46 +5019,45 @@
             "default_client_dart": null,
             "dsl_features": [],
             "type_converter": {
-              "dart_expr": "const EnumNameConverter<IdDocumentType>(IdDocumentType.values)",
-              "dart_type_name": "IdDocumentType"
+              "dart_expr": "const EnumNameConverter<RoomStatus>(RoomStatus.values)",
+              "dart_type_name": "RoomStatus"
             }
           },
           {
-            "name": "id_document_number",
-            "getter_name": "idDocumentNumber",
+            "name": "reason",
+            "getter_name": "reason",
             "moor_type": "string",
-            "nullable": false,
+            "nullable": true,
             "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "changed_by_staff_id",
+            "getter_name": "changedByStaffId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES staff_members (id)",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES staff_members (id)"
+            },
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": [
               {
-                "allowed-lengths": {
-                  "min": 1,
-                  "max": 40
+                "foreign_key": {
+                  "to": {
+                    "table": "staff_members",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": null
                 }
               }
             ]
-          },
-          {
-            "name": "coming_from",
-            "getter_name": "comingFrom",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "going_to",
-            "getter_name": "goingTo",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -5165,12 +5071,12 @@
     {
       "id": 32,
       "references": [
-        29,
-        9
+        28,
+        4
       ],
       "type": "table",
       "data": {
-        "name": "room_charges",
+        "name": "housekeeping_tasks",
         "was_declared_in_moor": false,
         "columns": [
           {
@@ -5224,14 +5130,14 @@
             "dsl_features": []
           },
           {
-            "name": "reservation_id",
-            "getter_name": "reservationId",
+            "name": "room_id",
+            "getter_name": "roomId",
             "moor_type": "string",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES reservations (id)",
+            "defaultConstraints": "REFERENCES rooms (id)",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES reservations (id)"
+              "sqlite": "REFERENCES rooms (id)"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -5239,7 +5145,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "reservations",
+                    "table": "rooms",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -5250,14 +5156,52 @@
             ]
           },
           {
-            "name": "order_id",
-            "getter_name": "orderId",
+            "name": "day",
+            "getter_name": "day",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "kind",
+            "getter_name": "kind",
             "moor_type": "string",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES orders (id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<HousekeepingTaskKind>(HousekeepingTaskKind.values)",
+              "dart_type_name": "HousekeepingTaskKind"
+            }
+          },
+          {
+            "name": "status",
+            "getter_name": "status",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [],
+            "type_converter": {
+              "dart_expr": "const EnumNameConverter<HousekeepingTaskStatus>(HousekeepingTaskStatus.values)",
+              "dart_type_name": "HousekeepingTaskStatus"
+            }
+          },
+          {
+            "name": "assigned_staff_id",
+            "getter_name": "assignedStaffId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES staff_members (id)",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES orders (id)"
+              "sqlite": "REFERENCES staff_members (id)"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -5265,7 +5209,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "orders",
+                    "table": "staff_members",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -5276,33 +5220,34 @@
             ]
           },
           {
-            "name": "amount_xaf",
-            "getter_name": "amountXaf",
-            "moor_type": "int",
-            "nullable": false,
+            "name": "notes",
+            "getter_name": "notes",
+            "moor_type": "string",
+            "nullable": true,
             "customConstraints": null,
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "check": {
-                  "dart_expression": {
-                    "elements": [
-                      {
-                        "lexeme": "ComparableExpr",
-                        "import_uri": "package:drift/src/runtime/query_builder/query_builder.dart"
-                      },
-                      "(",
-                      {
-                        "lexeme": "amountXaf",
-                        "tag": "amountXaf"
-                      },
-                      ").isBiggerThanValue(0)"
-                    ]
-                  }
-                }
-              }
-            ]
+            "dsl_features": []
+          },
+          {
+            "name": "started_at",
+            "getter_name": "startedAt",
+            "moor_type": "dateTime",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "finished_at",
+            "getter_name": "finishedAt",
+            "moor_type": "dateTime",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -5581,7 +5526,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"reservations\" (\"id\" TEXT NOT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL, \"deleted_at\" TEXT NULL, \"origin_device_id\" TEXT NOT NULL, \"reference\" TEXT NOT NULL, \"room_id\" TEXT NOT NULL REFERENCES rooms (id), \"customer_id\" TEXT NULL REFERENCES customers (id), \"guest_name\" TEXT NOT NULL, \"guest_phone\" TEXT NULL, \"arrival_date\" TEXT NOT NULL, \"departure_date\" TEXT NOT NULL, \"adults\" INTEGER NOT NULL CHECK(\"adults\" > 0), \"children\" INTEGER NOT NULL DEFAULT 0 CHECK(\"children\" >= 0), \"status\" TEXT NOT NULL, \"source\" TEXT NOT NULL, \"nightly_rate_xaf\" INTEGER NOT NULL CHECK(\"nightly_rate_xaf\" >= 0), \"notes\" TEXT NULL, \"checked_in_at\" TEXT NULL, \"checked_out_at\" TEXT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"reservations\" (\"id\" TEXT NOT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL, \"deleted_at\" TEXT NULL, \"origin_device_id\" TEXT NOT NULL, \"reference\" TEXT NOT NULL, \"room_id\" TEXT NOT NULL REFERENCES rooms (id), \"customer_id\" TEXT NULL REFERENCES customers (id), \"guest_name\" TEXT NOT NULL, \"guest_phone\" TEXT NULL, \"arrival_date\" TEXT NOT NULL, \"departure_date\" TEXT NOT NULL, \"adults\" INTEGER NOT NULL CHECK(\"adults\" > 0), \"children\" INTEGER NOT NULL DEFAULT 0 CHECK(\"children\" >= 0), \"status\" TEXT NOT NULL, \"source\" TEXT NOT NULL, \"nightly_rate_xaf\" INTEGER NOT NULL CHECK(\"nightly_rate_xaf\" >= 0), \"notes\" TEXT NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },
@@ -5595,20 +5540,20 @@
       ]
     },
     {
-      "name": "guest_registrations",
+      "name": "room_statuses",
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"guest_registrations\" (\"id\" TEXT NOT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL, \"deleted_at\" TEXT NULL, \"origin_device_id\" TEXT NOT NULL, \"reservation_id\" TEXT NOT NULL REFERENCES reservations (id), \"full_name\" TEXT NOT NULL, \"nationality\" TEXT NOT NULL, \"birth_date\" TEXT NULL, \"birth_place\" TEXT NULL, \"profession\" TEXT NULL, \"residence\" TEXT NULL, \"id_document_type\" TEXT NOT NULL, \"id_document_number\" TEXT NOT NULL, \"coming_from\" TEXT NULL, \"going_to\" TEXT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"room_statuses\" (\"id\" TEXT NOT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL, \"deleted_at\" TEXT NULL, \"origin_device_id\" TEXT NOT NULL, \"room_id\" TEXT NOT NULL REFERENCES rooms (id), \"status\" TEXT NOT NULL, \"reason\" TEXT NULL, \"changed_by_staff_id\" TEXT NULL REFERENCES staff_members (id), PRIMARY KEY (\"id\"));"
         }
       ]
     },
     {
-      "name": "room_charges",
+      "name": "housekeeping_tasks",
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"room_charges\" (\"id\" TEXT NOT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL, \"deleted_at\" TEXT NULL, \"origin_device_id\" TEXT NOT NULL, \"reservation_id\" TEXT NOT NULL REFERENCES reservations (id), \"order_id\" TEXT NOT NULL REFERENCES orders (id), \"amount_xaf\" INTEGER NOT NULL CHECK(\"amount_xaf\" > 0), PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"housekeeping_tasks\" (\"id\" TEXT NOT NULL, \"created_at\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL, \"deleted_at\" TEXT NULL, \"origin_device_id\" TEXT NOT NULL, \"room_id\" TEXT NOT NULL REFERENCES rooms (id), \"day\" TEXT NOT NULL, \"kind\" TEXT NOT NULL, \"status\" TEXT NOT NULL, \"assigned_staff_id\" TEXT NULL REFERENCES staff_members (id), \"notes\" TEXT NULL, \"started_at\" TEXT NULL, \"finished_at\" TEXT NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     }

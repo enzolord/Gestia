@@ -15390,22 +15390,6 @@ class Reservations extends Table
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
-  late final GeneratedColumn<String> checkedInAt = GeneratedColumn<String>(
-    'checked_in_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> checkedOutAt = GeneratedColumn<String>(
-    'checked_out_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -15426,8 +15410,6 @@ class Reservations extends Table
     source,
     nightlyRateXaf,
     notes,
-    checkedInAt,
-    checkedOutAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -15512,14 +15494,6 @@ class Reservations extends Table
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
       ),
-      checkedInAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}checked_in_at'],
-      ),
-      checkedOutAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}checked_out_at'],
-      ),
     );
   }
 
@@ -15554,8 +15528,6 @@ class ReservationsData extends DataClass
   final String source;
   final int nightlyRateXaf;
   final String? notes;
-  final String? checkedInAt;
-  final String? checkedOutAt;
   const ReservationsData({
     required this.id,
     required this.createdAt,
@@ -15575,8 +15547,6 @@ class ReservationsData extends DataClass
     required this.source,
     required this.nightlyRateXaf,
     this.notes,
-    this.checkedInAt,
-    this.checkedOutAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -15606,12 +15576,6 @@ class ReservationsData extends DataClass
     map['nightly_rate_xaf'] = Variable<int>(nightlyRateXaf);
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
-    }
-    if (!nullToAbsent || checkedInAt != null) {
-      map['checked_in_at'] = Variable<String>(checkedInAt);
-    }
-    if (!nullToAbsent || checkedOutAt != null) {
-      map['checked_out_at'] = Variable<String>(checkedOutAt);
     }
     return map;
   }
@@ -15644,12 +15608,6 @@ class ReservationsData extends DataClass
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
-      checkedInAt: checkedInAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(checkedInAt),
-      checkedOutAt: checkedOutAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(checkedOutAt),
     );
   }
 
@@ -15677,8 +15635,6 @@ class ReservationsData extends DataClass
       source: serializer.fromJson<String>(json['source']),
       nightlyRateXaf: serializer.fromJson<int>(json['nightlyRateXaf']),
       notes: serializer.fromJson<String?>(json['notes']),
-      checkedInAt: serializer.fromJson<String?>(json['checkedInAt']),
-      checkedOutAt: serializer.fromJson<String?>(json['checkedOutAt']),
     );
   }
   @override
@@ -15703,8 +15659,6 @@ class ReservationsData extends DataClass
       'source': serializer.toJson<String>(source),
       'nightlyRateXaf': serializer.toJson<int>(nightlyRateXaf),
       'notes': serializer.toJson<String?>(notes),
-      'checkedInAt': serializer.toJson<String?>(checkedInAt),
-      'checkedOutAt': serializer.toJson<String?>(checkedOutAt),
     };
   }
 
@@ -15727,8 +15681,6 @@ class ReservationsData extends DataClass
     String? source,
     int? nightlyRateXaf,
     Value<String?> notes = const Value.absent(),
-    Value<String?> checkedInAt = const Value.absent(),
-    Value<String?> checkedOutAt = const Value.absent(),
   }) => ReservationsData(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
@@ -15748,8 +15700,6 @@ class ReservationsData extends DataClass
     source: source ?? this.source,
     nightlyRateXaf: nightlyRateXaf ?? this.nightlyRateXaf,
     notes: notes.present ? notes.value : this.notes,
-    checkedInAt: checkedInAt.present ? checkedInAt.value : this.checkedInAt,
-    checkedOutAt: checkedOutAt.present ? checkedOutAt.value : this.checkedOutAt,
   );
   ReservationsData copyWithCompanion(ReservationsCompanion data) {
     return ReservationsData(
@@ -15783,12 +15733,6 @@ class ReservationsData extends DataClass
           ? data.nightlyRateXaf.value
           : this.nightlyRateXaf,
       notes: data.notes.present ? data.notes.value : this.notes,
-      checkedInAt: data.checkedInAt.present
-          ? data.checkedInAt.value
-          : this.checkedInAt,
-      checkedOutAt: data.checkedOutAt.present
-          ? data.checkedOutAt.value
-          : this.checkedOutAt,
     );
   }
 
@@ -15812,9 +15756,7 @@ class ReservationsData extends DataClass
           ..write('status: $status, ')
           ..write('source: $source, ')
           ..write('nightlyRateXaf: $nightlyRateXaf, ')
-          ..write('notes: $notes, ')
-          ..write('checkedInAt: $checkedInAt, ')
-          ..write('checkedOutAt: $checkedOutAt')
+          ..write('notes: $notes')
           ..write(')'))
         .toString();
   }
@@ -15839,8 +15781,6 @@ class ReservationsData extends DataClass
     source,
     nightlyRateXaf,
     notes,
-    checkedInAt,
-    checkedOutAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -15863,9 +15803,7 @@ class ReservationsData extends DataClass
           other.status == this.status &&
           other.source == this.source &&
           other.nightlyRateXaf == this.nightlyRateXaf &&
-          other.notes == this.notes &&
-          other.checkedInAt == this.checkedInAt &&
-          other.checkedOutAt == this.checkedOutAt);
+          other.notes == this.notes);
 }
 
 class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
@@ -15887,8 +15825,6 @@ class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
   final Value<String> source;
   final Value<int> nightlyRateXaf;
   final Value<String?> notes;
-  final Value<String?> checkedInAt;
-  final Value<String?> checkedOutAt;
   final Value<int> rowid;
   const ReservationsCompanion({
     this.id = const Value.absent(),
@@ -15909,8 +15845,6 @@ class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
     this.source = const Value.absent(),
     this.nightlyRateXaf = const Value.absent(),
     this.notes = const Value.absent(),
-    this.checkedInAt = const Value.absent(),
-    this.checkedOutAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ReservationsCompanion.insert({
@@ -15932,8 +15866,6 @@ class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
     required String source,
     required int nightlyRateXaf,
     this.notes = const Value.absent(),
-    this.checkedInAt = const Value.absent(),
-    this.checkedOutAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
@@ -15967,8 +15899,6 @@ class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
     Expression<String>? source,
     Expression<int>? nightlyRateXaf,
     Expression<String>? notes,
-    Expression<String>? checkedInAt,
-    Expression<String>? checkedOutAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -15990,8 +15920,6 @@ class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
       if (source != null) 'source': source,
       if (nightlyRateXaf != null) 'nightly_rate_xaf': nightlyRateXaf,
       if (notes != null) 'notes': notes,
-      if (checkedInAt != null) 'checked_in_at': checkedInAt,
-      if (checkedOutAt != null) 'checked_out_at': checkedOutAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -16015,8 +15943,6 @@ class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
     Value<String>? source,
     Value<int>? nightlyRateXaf,
     Value<String?>? notes,
-    Value<String?>? checkedInAt,
-    Value<String?>? checkedOutAt,
     Value<int>? rowid,
   }) {
     return ReservationsCompanion(
@@ -16038,8 +15964,6 @@ class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
       source: source ?? this.source,
       nightlyRateXaf: nightlyRateXaf ?? this.nightlyRateXaf,
       notes: notes ?? this.notes,
-      checkedInAt: checkedInAt ?? this.checkedInAt,
-      checkedOutAt: checkedOutAt ?? this.checkedOutAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -16101,12 +16025,6 @@ class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
-    if (checkedInAt.present) {
-      map['checked_in_at'] = Variable<String>(checkedInAt.value);
-    }
-    if (checkedOutAt.present) {
-      map['checked_out_at'] = Variable<String>(checkedOutAt.value);
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -16134,8 +16052,6 @@ class ReservationsCompanion extends UpdateCompanion<ReservationsData> {
           ..write('source: $source, ')
           ..write('nightlyRateXaf: $nightlyRateXaf, ')
           ..write('notes: $notes, ')
-          ..write('checkedInAt: $checkedInAt, ')
-          ..write('checkedOutAt: $checkedOutAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -16618,12 +16534,12 @@ class ReservationPaymentsCompanion
   }
 }
 
-class GuestRegistrations extends Table
-    with TableInfo<GuestRegistrations, GuestRegistrationsData> {
+class RoomStatuses extends Table
+    with TableInfo<RoomStatuses, RoomStatusesData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  GuestRegistrations(this.attachedDatabase, [this._alias]);
+  RoomStatuses(this.attachedDatabase, [this._alias]);
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
@@ -16664,93 +16580,37 @@ class GuestRegistrations extends Table
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumn<String> reservationId = GeneratedColumn<String>(
-    'reservation_id',
+  late final GeneratedColumn<String> roomId = GeneratedColumn<String>(
+    'room_id',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL REFERENCES reservations(id)',
+    $customConstraints: 'NOT NULL REFERENCES rooms(id)',
   );
-  late final GeneratedColumn<String> fullName = GeneratedColumn<String>(
-    'full_name',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> nationality = GeneratedColumn<String>(
-    'nationality',
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumn<String> birthDate = GeneratedColumn<String>(
-    'birth_date',
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
     aliasedName,
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
-  late final GeneratedColumn<String> birthPlace = GeneratedColumn<String>(
-    'birth_place',
+  late final GeneratedColumn<String> changedByStaffId = GeneratedColumn<String>(
+    'changed_by_staff_id',
     aliasedName,
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> profession = GeneratedColumn<String>(
-    'profession',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> residence = GeneratedColumn<String>(
-    'residence',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> idDocumentType = GeneratedColumn<String>(
-    'id_document_type',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> idDocumentNumber = GeneratedColumn<String>(
-    'id_document_number',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> comingFrom = GeneratedColumn<String>(
-    'coming_from',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> goingTo = GeneratedColumn<String>(
-    'going_to',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
+    $customConstraints: 'NULL REFERENCES staff_members(id)',
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -16759,29 +16619,22 @@ class GuestRegistrations extends Table
     updatedAt,
     deletedAt,
     originDeviceId,
-    reservationId,
-    fullName,
-    nationality,
-    birthDate,
-    birthPlace,
-    profession,
-    residence,
-    idDocumentType,
-    idDocumentNumber,
-    comingFrom,
-    goingTo,
+    roomId,
+    status,
+    reason,
+    changedByStaffId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'guest_registrations';
+  static const String $name = 'room_statuses';
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  GuestRegistrationsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+  RoomStatusesData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return GuestRegistrationsData(
+    return RoomStatusesData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -16802,56 +16655,28 @@ class GuestRegistrations extends Table
         DriftSqlType.string,
         data['${effectivePrefix}origin_device_id'],
       )!,
-      reservationId: attachedDatabase.typeMapping.read(
+      roomId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}reservation_id'],
+        data['${effectivePrefix}room_id'],
       )!,
-      fullName: attachedDatabase.typeMapping.read(
+      status: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}full_name'],
+        data['${effectivePrefix}status'],
       )!,
-      nationality: attachedDatabase.typeMapping.read(
+      reason: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}nationality'],
-      )!,
-      birthDate: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}birth_date'],
+        data['${effectivePrefix}reason'],
       ),
-      birthPlace: attachedDatabase.typeMapping.read(
+      changedByStaffId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}birth_place'],
-      ),
-      profession: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}profession'],
-      ),
-      residence: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}residence'],
-      ),
-      idDocumentType: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id_document_type'],
-      )!,
-      idDocumentNumber: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id_document_number'],
-      )!,
-      comingFrom: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}coming_from'],
-      ),
-      goingTo: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}going_to'],
+        data['${effectivePrefix}changed_by_staff_id'],
       ),
     );
   }
 
   @override
-  GuestRegistrations createAlias(String alias) {
-    return GuestRegistrations(attachedDatabase, alias);
+  RoomStatuses createAlias(String alias) {
+    return RoomStatuses(attachedDatabase, alias);
   }
 
   @override
@@ -16860,41 +16685,27 @@ class GuestRegistrations extends Table
   bool get dontWriteConstraints => true;
 }
 
-class GuestRegistrationsData extends DataClass
-    implements Insertable<GuestRegistrationsData> {
+class RoomStatusesData extends DataClass
+    implements Insertable<RoomStatusesData> {
   final String id;
   final String createdAt;
   final String updatedAt;
   final String? deletedAt;
   final String originDeviceId;
-  final String reservationId;
-  final String fullName;
-  final String nationality;
-  final String? birthDate;
-  final String? birthPlace;
-  final String? profession;
-  final String? residence;
-  final String idDocumentType;
-  final String idDocumentNumber;
-  final String? comingFrom;
-  final String? goingTo;
-  const GuestRegistrationsData({
+  final String roomId;
+  final String status;
+  final String? reason;
+  final String? changedByStaffId;
+  const RoomStatusesData({
     required this.id,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
     required this.originDeviceId,
-    required this.reservationId,
-    required this.fullName,
-    required this.nationality,
-    this.birthDate,
-    this.birthPlace,
-    this.profession,
-    this.residence,
-    required this.idDocumentType,
-    required this.idDocumentNumber,
-    this.comingFrom,
-    this.goingTo,
+    required this.roomId,
+    required this.status,
+    this.reason,
+    this.changedByStaffId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -16906,34 +16717,19 @@ class GuestRegistrationsData extends DataClass
       map['deleted_at'] = Variable<String>(deletedAt);
     }
     map['origin_device_id'] = Variable<String>(originDeviceId);
-    map['reservation_id'] = Variable<String>(reservationId);
-    map['full_name'] = Variable<String>(fullName);
-    map['nationality'] = Variable<String>(nationality);
-    if (!nullToAbsent || birthDate != null) {
-      map['birth_date'] = Variable<String>(birthDate);
+    map['room_id'] = Variable<String>(roomId);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>(reason);
     }
-    if (!nullToAbsent || birthPlace != null) {
-      map['birth_place'] = Variable<String>(birthPlace);
-    }
-    if (!nullToAbsent || profession != null) {
-      map['profession'] = Variable<String>(profession);
-    }
-    if (!nullToAbsent || residence != null) {
-      map['residence'] = Variable<String>(residence);
-    }
-    map['id_document_type'] = Variable<String>(idDocumentType);
-    map['id_document_number'] = Variable<String>(idDocumentNumber);
-    if (!nullToAbsent || comingFrom != null) {
-      map['coming_from'] = Variable<String>(comingFrom);
-    }
-    if (!nullToAbsent || goingTo != null) {
-      map['going_to'] = Variable<String>(goingTo);
+    if (!nullToAbsent || changedByStaffId != null) {
+      map['changed_by_staff_id'] = Variable<String>(changedByStaffId);
     }
     return map;
   }
 
-  GuestRegistrationsCompanion toCompanion(bool nullToAbsent) {
-    return GuestRegistrationsCompanion(
+  RoomStatusesCompanion toCompanion(bool nullToAbsent) {
+    return RoomStatusesCompanion(
       id: Value(id),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -16941,54 +16737,32 @@ class GuestRegistrationsData extends DataClass
           ? const Value.absent()
           : Value(deletedAt),
       originDeviceId: Value(originDeviceId),
-      reservationId: Value(reservationId),
-      fullName: Value(fullName),
-      nationality: Value(nationality),
-      birthDate: birthDate == null && nullToAbsent
+      roomId: Value(roomId),
+      status: Value(status),
+      reason: reason == null && nullToAbsent
           ? const Value.absent()
-          : Value(birthDate),
-      birthPlace: birthPlace == null && nullToAbsent
+          : Value(reason),
+      changedByStaffId: changedByStaffId == null && nullToAbsent
           ? const Value.absent()
-          : Value(birthPlace),
-      profession: profession == null && nullToAbsent
-          ? const Value.absent()
-          : Value(profession),
-      residence: residence == null && nullToAbsent
-          ? const Value.absent()
-          : Value(residence),
-      idDocumentType: Value(idDocumentType),
-      idDocumentNumber: Value(idDocumentNumber),
-      comingFrom: comingFrom == null && nullToAbsent
-          ? const Value.absent()
-          : Value(comingFrom),
-      goingTo: goingTo == null && nullToAbsent
-          ? const Value.absent()
-          : Value(goingTo),
+          : Value(changedByStaffId),
     );
   }
 
-  factory GuestRegistrationsData.fromJson(
+  factory RoomStatusesData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return GuestRegistrationsData(
+    return RoomStatusesData(
       id: serializer.fromJson<String>(json['id']),
       createdAt: serializer.fromJson<String>(json['createdAt']),
       updatedAt: serializer.fromJson<String>(json['updatedAt']),
       deletedAt: serializer.fromJson<String?>(json['deletedAt']),
       originDeviceId: serializer.fromJson<String>(json['originDeviceId']),
-      reservationId: serializer.fromJson<String>(json['reservationId']),
-      fullName: serializer.fromJson<String>(json['fullName']),
-      nationality: serializer.fromJson<String>(json['nationality']),
-      birthDate: serializer.fromJson<String?>(json['birthDate']),
-      birthPlace: serializer.fromJson<String?>(json['birthPlace']),
-      profession: serializer.fromJson<String?>(json['profession']),
-      residence: serializer.fromJson<String?>(json['residence']),
-      idDocumentType: serializer.fromJson<String>(json['idDocumentType']),
-      idDocumentNumber: serializer.fromJson<String>(json['idDocumentNumber']),
-      comingFrom: serializer.fromJson<String?>(json['comingFrom']),
-      goingTo: serializer.fromJson<String?>(json['goingTo']),
+      roomId: serializer.fromJson<String>(json['roomId']),
+      status: serializer.fromJson<String>(json['status']),
+      reason: serializer.fromJson<String?>(json['reason']),
+      changedByStaffId: serializer.fromJson<String?>(json['changedByStaffId']),
     );
   }
   @override
@@ -17000,57 +16774,38 @@ class GuestRegistrationsData extends DataClass
       'updatedAt': serializer.toJson<String>(updatedAt),
       'deletedAt': serializer.toJson<String?>(deletedAt),
       'originDeviceId': serializer.toJson<String>(originDeviceId),
-      'reservationId': serializer.toJson<String>(reservationId),
-      'fullName': serializer.toJson<String>(fullName),
-      'nationality': serializer.toJson<String>(nationality),
-      'birthDate': serializer.toJson<String?>(birthDate),
-      'birthPlace': serializer.toJson<String?>(birthPlace),
-      'profession': serializer.toJson<String?>(profession),
-      'residence': serializer.toJson<String?>(residence),
-      'idDocumentType': serializer.toJson<String>(idDocumentType),
-      'idDocumentNumber': serializer.toJson<String>(idDocumentNumber),
-      'comingFrom': serializer.toJson<String?>(comingFrom),
-      'goingTo': serializer.toJson<String?>(goingTo),
+      'roomId': serializer.toJson<String>(roomId),
+      'status': serializer.toJson<String>(status),
+      'reason': serializer.toJson<String?>(reason),
+      'changedByStaffId': serializer.toJson<String?>(changedByStaffId),
     };
   }
 
-  GuestRegistrationsData copyWith({
+  RoomStatusesData copyWith({
     String? id,
     String? createdAt,
     String? updatedAt,
     Value<String?> deletedAt = const Value.absent(),
     String? originDeviceId,
-    String? reservationId,
-    String? fullName,
-    String? nationality,
-    Value<String?> birthDate = const Value.absent(),
-    Value<String?> birthPlace = const Value.absent(),
-    Value<String?> profession = const Value.absent(),
-    Value<String?> residence = const Value.absent(),
-    String? idDocumentType,
-    String? idDocumentNumber,
-    Value<String?> comingFrom = const Value.absent(),
-    Value<String?> goingTo = const Value.absent(),
-  }) => GuestRegistrationsData(
+    String? roomId,
+    String? status,
+    Value<String?> reason = const Value.absent(),
+    Value<String?> changedByStaffId = const Value.absent(),
+  }) => RoomStatusesData(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     originDeviceId: originDeviceId ?? this.originDeviceId,
-    reservationId: reservationId ?? this.reservationId,
-    fullName: fullName ?? this.fullName,
-    nationality: nationality ?? this.nationality,
-    birthDate: birthDate.present ? birthDate.value : this.birthDate,
-    birthPlace: birthPlace.present ? birthPlace.value : this.birthPlace,
-    profession: profession.present ? profession.value : this.profession,
-    residence: residence.present ? residence.value : this.residence,
-    idDocumentType: idDocumentType ?? this.idDocumentType,
-    idDocumentNumber: idDocumentNumber ?? this.idDocumentNumber,
-    comingFrom: comingFrom.present ? comingFrom.value : this.comingFrom,
-    goingTo: goingTo.present ? goingTo.value : this.goingTo,
+    roomId: roomId ?? this.roomId,
+    status: status ?? this.status,
+    reason: reason.present ? reason.value : this.reason,
+    changedByStaffId: changedByStaffId.present
+        ? changedByStaffId.value
+        : this.changedByStaffId,
   );
-  GuestRegistrationsData copyWithCompanion(GuestRegistrationsCompanion data) {
-    return GuestRegistrationsData(
+  RoomStatusesData copyWithCompanion(RoomStatusesCompanion data) {
+    return RoomStatusesData(
       id: data.id.present ? data.id.value : this.id,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -17058,53 +16813,27 @@ class GuestRegistrationsData extends DataClass
       originDeviceId: data.originDeviceId.present
           ? data.originDeviceId.value
           : this.originDeviceId,
-      reservationId: data.reservationId.present
-          ? data.reservationId.value
-          : this.reservationId,
-      fullName: data.fullName.present ? data.fullName.value : this.fullName,
-      nationality: data.nationality.present
-          ? data.nationality.value
-          : this.nationality,
-      birthDate: data.birthDate.present ? data.birthDate.value : this.birthDate,
-      birthPlace: data.birthPlace.present
-          ? data.birthPlace.value
-          : this.birthPlace,
-      profession: data.profession.present
-          ? data.profession.value
-          : this.profession,
-      residence: data.residence.present ? data.residence.value : this.residence,
-      idDocumentType: data.idDocumentType.present
-          ? data.idDocumentType.value
-          : this.idDocumentType,
-      idDocumentNumber: data.idDocumentNumber.present
-          ? data.idDocumentNumber.value
-          : this.idDocumentNumber,
-      comingFrom: data.comingFrom.present
-          ? data.comingFrom.value
-          : this.comingFrom,
-      goingTo: data.goingTo.present ? data.goingTo.value : this.goingTo,
+      roomId: data.roomId.present ? data.roomId.value : this.roomId,
+      status: data.status.present ? data.status.value : this.status,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      changedByStaffId: data.changedByStaffId.present
+          ? data.changedByStaffId.value
+          : this.changedByStaffId,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('GuestRegistrationsData(')
+    return (StringBuffer('RoomStatusesData(')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('originDeviceId: $originDeviceId, ')
-          ..write('reservationId: $reservationId, ')
-          ..write('fullName: $fullName, ')
-          ..write('nationality: $nationality, ')
-          ..write('birthDate: $birthDate, ')
-          ..write('birthPlace: $birthPlace, ')
-          ..write('profession: $profession, ')
-          ..write('residence: $residence, ')
-          ..write('idDocumentType: $idDocumentType, ')
-          ..write('idDocumentNumber: $idDocumentNumber, ')
-          ..write('comingFrom: $comingFrom, ')
-          ..write('goingTo: $goingTo')
+          ..write('roomId: $roomId, ')
+          ..write('status: $status, ')
+          ..write('reason: $reason, ')
+          ..write('changedByStaffId: $changedByStaffId')
           ..write(')'))
         .toString();
   }
@@ -17116,122 +16845,76 @@ class GuestRegistrationsData extends DataClass
     updatedAt,
     deletedAt,
     originDeviceId,
-    reservationId,
-    fullName,
-    nationality,
-    birthDate,
-    birthPlace,
-    profession,
-    residence,
-    idDocumentType,
-    idDocumentNumber,
-    comingFrom,
-    goingTo,
+    roomId,
+    status,
+    reason,
+    changedByStaffId,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is GuestRegistrationsData &&
+      (other is RoomStatusesData &&
           other.id == this.id &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
           other.originDeviceId == this.originDeviceId &&
-          other.reservationId == this.reservationId &&
-          other.fullName == this.fullName &&
-          other.nationality == this.nationality &&
-          other.birthDate == this.birthDate &&
-          other.birthPlace == this.birthPlace &&
-          other.profession == this.profession &&
-          other.residence == this.residence &&
-          other.idDocumentType == this.idDocumentType &&
-          other.idDocumentNumber == this.idDocumentNumber &&
-          other.comingFrom == this.comingFrom &&
-          other.goingTo == this.goingTo);
+          other.roomId == this.roomId &&
+          other.status == this.status &&
+          other.reason == this.reason &&
+          other.changedByStaffId == this.changedByStaffId);
 }
 
-class GuestRegistrationsCompanion
-    extends UpdateCompanion<GuestRegistrationsData> {
+class RoomStatusesCompanion extends UpdateCompanion<RoomStatusesData> {
   final Value<String> id;
   final Value<String> createdAt;
   final Value<String> updatedAt;
   final Value<String?> deletedAt;
   final Value<String> originDeviceId;
-  final Value<String> reservationId;
-  final Value<String> fullName;
-  final Value<String> nationality;
-  final Value<String?> birthDate;
-  final Value<String?> birthPlace;
-  final Value<String?> profession;
-  final Value<String?> residence;
-  final Value<String> idDocumentType;
-  final Value<String> idDocumentNumber;
-  final Value<String?> comingFrom;
-  final Value<String?> goingTo;
+  final Value<String> roomId;
+  final Value<String> status;
+  final Value<String?> reason;
+  final Value<String?> changedByStaffId;
   final Value<int> rowid;
-  const GuestRegistrationsCompanion({
+  const RoomStatusesCompanion({
     this.id = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.originDeviceId = const Value.absent(),
-    this.reservationId = const Value.absent(),
-    this.fullName = const Value.absent(),
-    this.nationality = const Value.absent(),
-    this.birthDate = const Value.absent(),
-    this.birthPlace = const Value.absent(),
-    this.profession = const Value.absent(),
-    this.residence = const Value.absent(),
-    this.idDocumentType = const Value.absent(),
-    this.idDocumentNumber = const Value.absent(),
-    this.comingFrom = const Value.absent(),
-    this.goingTo = const Value.absent(),
+    this.roomId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.changedByStaffId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  GuestRegistrationsCompanion.insert({
+  RoomStatusesCompanion.insert({
     required String id,
     required String createdAt,
     required String updatedAt,
     this.deletedAt = const Value.absent(),
     required String originDeviceId,
-    required String reservationId,
-    required String fullName,
-    required String nationality,
-    this.birthDate = const Value.absent(),
-    this.birthPlace = const Value.absent(),
-    this.profession = const Value.absent(),
-    this.residence = const Value.absent(),
-    required String idDocumentType,
-    required String idDocumentNumber,
-    this.comingFrom = const Value.absent(),
-    this.goingTo = const Value.absent(),
+    required String roomId,
+    required String status,
+    this.reason = const Value.absent(),
+    this.changedByStaffId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt),
        originDeviceId = Value(originDeviceId),
-       reservationId = Value(reservationId),
-       fullName = Value(fullName),
-       nationality = Value(nationality),
-       idDocumentType = Value(idDocumentType),
-       idDocumentNumber = Value(idDocumentNumber);
-  static Insertable<GuestRegistrationsData> custom({
+       roomId = Value(roomId),
+       status = Value(status);
+  static Insertable<RoomStatusesData> custom({
     Expression<String>? id,
     Expression<String>? createdAt,
     Expression<String>? updatedAt,
     Expression<String>? deletedAt,
     Expression<String>? originDeviceId,
-    Expression<String>? reservationId,
-    Expression<String>? fullName,
-    Expression<String>? nationality,
-    Expression<String>? birthDate,
-    Expression<String>? birthPlace,
-    Expression<String>? profession,
-    Expression<String>? residence,
-    Expression<String>? idDocumentType,
-    Expression<String>? idDocumentNumber,
-    Expression<String>? comingFrom,
-    Expression<String>? goingTo,
+    Expression<String>? roomId,
+    Expression<String>? status,
+    Expression<String>? reason,
+    Expression<String>? changedByStaffId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -17240,57 +16923,36 @@ class GuestRegistrationsCompanion
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (originDeviceId != null) 'origin_device_id': originDeviceId,
-      if (reservationId != null) 'reservation_id': reservationId,
-      if (fullName != null) 'full_name': fullName,
-      if (nationality != null) 'nationality': nationality,
-      if (birthDate != null) 'birth_date': birthDate,
-      if (birthPlace != null) 'birth_place': birthPlace,
-      if (profession != null) 'profession': profession,
-      if (residence != null) 'residence': residence,
-      if (idDocumentType != null) 'id_document_type': idDocumentType,
-      if (idDocumentNumber != null) 'id_document_number': idDocumentNumber,
-      if (comingFrom != null) 'coming_from': comingFrom,
-      if (goingTo != null) 'going_to': goingTo,
+      if (roomId != null) 'room_id': roomId,
+      if (status != null) 'status': status,
+      if (reason != null) 'reason': reason,
+      if (changedByStaffId != null) 'changed_by_staff_id': changedByStaffId,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  GuestRegistrationsCompanion copyWith({
+  RoomStatusesCompanion copyWith({
     Value<String>? id,
     Value<String>? createdAt,
     Value<String>? updatedAt,
     Value<String?>? deletedAt,
     Value<String>? originDeviceId,
-    Value<String>? reservationId,
-    Value<String>? fullName,
-    Value<String>? nationality,
-    Value<String?>? birthDate,
-    Value<String?>? birthPlace,
-    Value<String?>? profession,
-    Value<String?>? residence,
-    Value<String>? idDocumentType,
-    Value<String>? idDocumentNumber,
-    Value<String?>? comingFrom,
-    Value<String?>? goingTo,
+    Value<String>? roomId,
+    Value<String>? status,
+    Value<String?>? reason,
+    Value<String?>? changedByStaffId,
     Value<int>? rowid,
   }) {
-    return GuestRegistrationsCompanion(
+    return RoomStatusesCompanion(
       id: id ?? this.id,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
       originDeviceId: originDeviceId ?? this.originDeviceId,
-      reservationId: reservationId ?? this.reservationId,
-      fullName: fullName ?? this.fullName,
-      nationality: nationality ?? this.nationality,
-      birthDate: birthDate ?? this.birthDate,
-      birthPlace: birthPlace ?? this.birthPlace,
-      profession: profession ?? this.profession,
-      residence: residence ?? this.residence,
-      idDocumentType: idDocumentType ?? this.idDocumentType,
-      idDocumentNumber: idDocumentNumber ?? this.idDocumentNumber,
-      comingFrom: comingFrom ?? this.comingFrom,
-      goingTo: goingTo ?? this.goingTo,
+      roomId: roomId ?? this.roomId,
+      status: status ?? this.status,
+      reason: reason ?? this.reason,
+      changedByStaffId: changedByStaffId ?? this.changedByStaffId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -17313,38 +16975,17 @@ class GuestRegistrationsCompanion
     if (originDeviceId.present) {
       map['origin_device_id'] = Variable<String>(originDeviceId.value);
     }
-    if (reservationId.present) {
-      map['reservation_id'] = Variable<String>(reservationId.value);
+    if (roomId.present) {
+      map['room_id'] = Variable<String>(roomId.value);
     }
-    if (fullName.present) {
-      map['full_name'] = Variable<String>(fullName.value);
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
     }
-    if (nationality.present) {
-      map['nationality'] = Variable<String>(nationality.value);
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
     }
-    if (birthDate.present) {
-      map['birth_date'] = Variable<String>(birthDate.value);
-    }
-    if (birthPlace.present) {
-      map['birth_place'] = Variable<String>(birthPlace.value);
-    }
-    if (profession.present) {
-      map['profession'] = Variable<String>(profession.value);
-    }
-    if (residence.present) {
-      map['residence'] = Variable<String>(residence.value);
-    }
-    if (idDocumentType.present) {
-      map['id_document_type'] = Variable<String>(idDocumentType.value);
-    }
-    if (idDocumentNumber.present) {
-      map['id_document_number'] = Variable<String>(idDocumentNumber.value);
-    }
-    if (comingFrom.present) {
-      map['coming_from'] = Variable<String>(comingFrom.value);
-    }
-    if (goingTo.present) {
-      map['going_to'] = Variable<String>(goingTo.value);
+    if (changedByStaffId.present) {
+      map['changed_by_staff_id'] = Variable<String>(changedByStaffId.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -17354,34 +16995,28 @@ class GuestRegistrationsCompanion
 
   @override
   String toString() {
-    return (StringBuffer('GuestRegistrationsCompanion(')
+    return (StringBuffer('RoomStatusesCompanion(')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('originDeviceId: $originDeviceId, ')
-          ..write('reservationId: $reservationId, ')
-          ..write('fullName: $fullName, ')
-          ..write('nationality: $nationality, ')
-          ..write('birthDate: $birthDate, ')
-          ..write('birthPlace: $birthPlace, ')
-          ..write('profession: $profession, ')
-          ..write('residence: $residence, ')
-          ..write('idDocumentType: $idDocumentType, ')
-          ..write('idDocumentNumber: $idDocumentNumber, ')
-          ..write('comingFrom: $comingFrom, ')
-          ..write('goingTo: $goingTo, ')
+          ..write('roomId: $roomId, ')
+          ..write('status: $status, ')
+          ..write('reason: $reason, ')
+          ..write('changedByStaffId: $changedByStaffId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
 }
 
-class RoomCharges extends Table with TableInfo<RoomCharges, RoomChargesData> {
+class HousekeepingTasks extends Table
+    with TableInfo<HousekeepingTasks, HousekeepingTasksData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  RoomCharges(this.attachedDatabase, [this._alias]);
+  HousekeepingTasks(this.attachedDatabase, [this._alias]);
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
     'id',
     aliasedName,
@@ -17422,29 +17057,69 @@ class RoomCharges extends Table with TableInfo<RoomCharges, RoomChargesData> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumn<String> reservationId = GeneratedColumn<String>(
-    'reservation_id',
+  late final GeneratedColumn<String> roomId = GeneratedColumn<String>(
+    'room_id',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL REFERENCES reservations(id)',
+    $customConstraints: 'NOT NULL REFERENCES rooms(id)',
   );
-  late final GeneratedColumn<String> orderId = GeneratedColumn<String>(
-    'order_id',
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL REFERENCES orders(id)',
+    $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumn<int> amountXaf = GeneratedColumn<int>(
-    'amount_xaf',
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL CHECK (amount_xaf > 0)',
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> assignedStaffId = GeneratedColumn<String>(
+    'assigned_staff_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL REFERENCES staff_members(id)',
+  );
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<String> startedAt = GeneratedColumn<String>(
+    'started_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<String> finishedAt = GeneratedColumn<String>(
+    'finished_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -17453,21 +17128,26 @@ class RoomCharges extends Table with TableInfo<RoomCharges, RoomChargesData> {
     updatedAt,
     deletedAt,
     originDeviceId,
-    reservationId,
-    orderId,
-    amountXaf,
+    roomId,
+    day,
+    kind,
+    status,
+    assignedStaffId,
+    notes,
+    startedAt,
+    finishedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'room_charges';
+  static const String $name = 'housekeeping_tasks';
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  RoomChargesData map(Map<String, dynamic> data, {String? tablePrefix}) {
+  HousekeepingTasksData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return RoomChargesData(
+    return HousekeepingTasksData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -17488,24 +17168,44 @@ class RoomCharges extends Table with TableInfo<RoomCharges, RoomChargesData> {
         DriftSqlType.string,
         data['${effectivePrefix}origin_device_id'],
       )!,
-      reservationId: attachedDatabase.typeMapping.read(
+      roomId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}reservation_id'],
+        data['${effectivePrefix}room_id'],
       )!,
-      orderId: attachedDatabase.typeMapping.read(
+      day: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}order_id'],
+        data['${effectivePrefix}day'],
       )!,
-      amountXaf: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}amount_xaf'],
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
       )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      assignedStaffId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assigned_staff_id'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}started_at'],
+      ),
+      finishedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}finished_at'],
+      ),
     );
   }
 
   @override
-  RoomCharges createAlias(String alias) {
-    return RoomCharges(attachedDatabase, alias);
+  HousekeepingTasks createAlias(String alias) {
+    return HousekeepingTasks(attachedDatabase, alias);
   }
 
   @override
@@ -17514,24 +17214,35 @@ class RoomCharges extends Table with TableInfo<RoomCharges, RoomChargesData> {
   bool get dontWriteConstraints => true;
 }
 
-class RoomChargesData extends DataClass implements Insertable<RoomChargesData> {
+class HousekeepingTasksData extends DataClass
+    implements Insertable<HousekeepingTasksData> {
   final String id;
   final String createdAt;
   final String updatedAt;
   final String? deletedAt;
   final String originDeviceId;
-  final String reservationId;
-  final String orderId;
-  final int amountXaf;
-  const RoomChargesData({
+  final String roomId;
+  final String day;
+  final String kind;
+  final String status;
+  final String? assignedStaffId;
+  final String? notes;
+  final String? startedAt;
+  final String? finishedAt;
+  const HousekeepingTasksData({
     required this.id,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
     required this.originDeviceId,
-    required this.reservationId,
-    required this.orderId,
-    required this.amountXaf,
+    required this.roomId,
+    required this.day,
+    required this.kind,
+    required this.status,
+    this.assignedStaffId,
+    this.notes,
+    this.startedAt,
+    this.finishedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -17543,14 +17254,27 @@ class RoomChargesData extends DataClass implements Insertable<RoomChargesData> {
       map['deleted_at'] = Variable<String>(deletedAt);
     }
     map['origin_device_id'] = Variable<String>(originDeviceId);
-    map['reservation_id'] = Variable<String>(reservationId);
-    map['order_id'] = Variable<String>(orderId);
-    map['amount_xaf'] = Variable<int>(amountXaf);
+    map['room_id'] = Variable<String>(roomId);
+    map['day'] = Variable<String>(day);
+    map['kind'] = Variable<String>(kind);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || assignedStaffId != null) {
+      map['assigned_staff_id'] = Variable<String>(assignedStaffId);
+    }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    if (!nullToAbsent || startedAt != null) {
+      map['started_at'] = Variable<String>(startedAt);
+    }
+    if (!nullToAbsent || finishedAt != null) {
+      map['finished_at'] = Variable<String>(finishedAt);
+    }
     return map;
   }
 
-  RoomChargesCompanion toCompanion(bool nullToAbsent) {
-    return RoomChargesCompanion(
+  HousekeepingTasksCompanion toCompanion(bool nullToAbsent) {
+    return HousekeepingTasksCompanion(
       id: Value(id),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -17558,26 +17282,44 @@ class RoomChargesData extends DataClass implements Insertable<RoomChargesData> {
           ? const Value.absent()
           : Value(deletedAt),
       originDeviceId: Value(originDeviceId),
-      reservationId: Value(reservationId),
-      orderId: Value(orderId),
-      amountXaf: Value(amountXaf),
+      roomId: Value(roomId),
+      day: Value(day),
+      kind: Value(kind),
+      status: Value(status),
+      assignedStaffId: assignedStaffId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(assignedStaffId),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+      startedAt: startedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startedAt),
+      finishedAt: finishedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finishedAt),
     );
   }
 
-  factory RoomChargesData.fromJson(
+  factory HousekeepingTasksData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return RoomChargesData(
+    return HousekeepingTasksData(
       id: serializer.fromJson<String>(json['id']),
       createdAt: serializer.fromJson<String>(json['createdAt']),
       updatedAt: serializer.fromJson<String>(json['updatedAt']),
       deletedAt: serializer.fromJson<String?>(json['deletedAt']),
       originDeviceId: serializer.fromJson<String>(json['originDeviceId']),
-      reservationId: serializer.fromJson<String>(json['reservationId']),
-      orderId: serializer.fromJson<String>(json['orderId']),
-      amountXaf: serializer.fromJson<int>(json['amountXaf']),
+      roomId: serializer.fromJson<String>(json['roomId']),
+      day: serializer.fromJson<String>(json['day']),
+      kind: serializer.fromJson<String>(json['kind']),
+      status: serializer.fromJson<String>(json['status']),
+      assignedStaffId: serializer.fromJson<String?>(json['assignedStaffId']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      startedAt: serializer.fromJson<String?>(json['startedAt']),
+      finishedAt: serializer.fromJson<String?>(json['finishedAt']),
     );
   }
   @override
@@ -17589,33 +17331,50 @@ class RoomChargesData extends DataClass implements Insertable<RoomChargesData> {
       'updatedAt': serializer.toJson<String>(updatedAt),
       'deletedAt': serializer.toJson<String?>(deletedAt),
       'originDeviceId': serializer.toJson<String>(originDeviceId),
-      'reservationId': serializer.toJson<String>(reservationId),
-      'orderId': serializer.toJson<String>(orderId),
-      'amountXaf': serializer.toJson<int>(amountXaf),
+      'roomId': serializer.toJson<String>(roomId),
+      'day': serializer.toJson<String>(day),
+      'kind': serializer.toJson<String>(kind),
+      'status': serializer.toJson<String>(status),
+      'assignedStaffId': serializer.toJson<String?>(assignedStaffId),
+      'notes': serializer.toJson<String?>(notes),
+      'startedAt': serializer.toJson<String?>(startedAt),
+      'finishedAt': serializer.toJson<String?>(finishedAt),
     };
   }
 
-  RoomChargesData copyWith({
+  HousekeepingTasksData copyWith({
     String? id,
     String? createdAt,
     String? updatedAt,
     Value<String?> deletedAt = const Value.absent(),
     String? originDeviceId,
-    String? reservationId,
-    String? orderId,
-    int? amountXaf,
-  }) => RoomChargesData(
+    String? roomId,
+    String? day,
+    String? kind,
+    String? status,
+    Value<String?> assignedStaffId = const Value.absent(),
+    Value<String?> notes = const Value.absent(),
+    Value<String?> startedAt = const Value.absent(),
+    Value<String?> finishedAt = const Value.absent(),
+  }) => HousekeepingTasksData(
     id: id ?? this.id,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     originDeviceId: originDeviceId ?? this.originDeviceId,
-    reservationId: reservationId ?? this.reservationId,
-    orderId: orderId ?? this.orderId,
-    amountXaf: amountXaf ?? this.amountXaf,
+    roomId: roomId ?? this.roomId,
+    day: day ?? this.day,
+    kind: kind ?? this.kind,
+    status: status ?? this.status,
+    assignedStaffId: assignedStaffId.present
+        ? assignedStaffId.value
+        : this.assignedStaffId,
+    notes: notes.present ? notes.value : this.notes,
+    startedAt: startedAt.present ? startedAt.value : this.startedAt,
+    finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
   );
-  RoomChargesData copyWithCompanion(RoomChargesCompanion data) {
-    return RoomChargesData(
+  HousekeepingTasksData copyWithCompanion(HousekeepingTasksCompanion data) {
+    return HousekeepingTasksData(
       id: data.id.present ? data.id.value : this.id,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -17623,25 +17382,37 @@ class RoomChargesData extends DataClass implements Insertable<RoomChargesData> {
       originDeviceId: data.originDeviceId.present
           ? data.originDeviceId.value
           : this.originDeviceId,
-      reservationId: data.reservationId.present
-          ? data.reservationId.value
-          : this.reservationId,
-      orderId: data.orderId.present ? data.orderId.value : this.orderId,
-      amountXaf: data.amountXaf.present ? data.amountXaf.value : this.amountXaf,
+      roomId: data.roomId.present ? data.roomId.value : this.roomId,
+      day: data.day.present ? data.day.value : this.day,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      status: data.status.present ? data.status.value : this.status,
+      assignedStaffId: data.assignedStaffId.present
+          ? data.assignedStaffId.value
+          : this.assignedStaffId,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      finishedAt: data.finishedAt.present
+          ? data.finishedAt.value
+          : this.finishedAt,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('RoomChargesData(')
+    return (StringBuffer('HousekeepingTasksData(')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('originDeviceId: $originDeviceId, ')
-          ..write('reservationId: $reservationId, ')
-          ..write('orderId: $orderId, ')
-          ..write('amountXaf: $amountXaf')
+          ..write('roomId: $roomId, ')
+          ..write('day: $day, ')
+          ..write('kind: $kind, ')
+          ..write('status: $status, ')
+          ..write('assignedStaffId: $assignedStaffId, ')
+          ..write('notes: $notes, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt')
           ..write(')'))
         .toString();
   }
@@ -17653,71 +17424,103 @@ class RoomChargesData extends DataClass implements Insertable<RoomChargesData> {
     updatedAt,
     deletedAt,
     originDeviceId,
-    reservationId,
-    orderId,
-    amountXaf,
+    roomId,
+    day,
+    kind,
+    status,
+    assignedStaffId,
+    notes,
+    startedAt,
+    finishedAt,
   );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is RoomChargesData &&
+      (other is HousekeepingTasksData &&
           other.id == this.id &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt &&
           other.originDeviceId == this.originDeviceId &&
-          other.reservationId == this.reservationId &&
-          other.orderId == this.orderId &&
-          other.amountXaf == this.amountXaf);
+          other.roomId == this.roomId &&
+          other.day == this.day &&
+          other.kind == this.kind &&
+          other.status == this.status &&
+          other.assignedStaffId == this.assignedStaffId &&
+          other.notes == this.notes &&
+          other.startedAt == this.startedAt &&
+          other.finishedAt == this.finishedAt);
 }
 
-class RoomChargesCompanion extends UpdateCompanion<RoomChargesData> {
+class HousekeepingTasksCompanion
+    extends UpdateCompanion<HousekeepingTasksData> {
   final Value<String> id;
   final Value<String> createdAt;
   final Value<String> updatedAt;
   final Value<String?> deletedAt;
   final Value<String> originDeviceId;
-  final Value<String> reservationId;
-  final Value<String> orderId;
-  final Value<int> amountXaf;
+  final Value<String> roomId;
+  final Value<String> day;
+  final Value<String> kind;
+  final Value<String> status;
+  final Value<String?> assignedStaffId;
+  final Value<String?> notes;
+  final Value<String?> startedAt;
+  final Value<String?> finishedAt;
   final Value<int> rowid;
-  const RoomChargesCompanion({
+  const HousekeepingTasksCompanion({
     this.id = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.originDeviceId = const Value.absent(),
-    this.reservationId = const Value.absent(),
-    this.orderId = const Value.absent(),
-    this.amountXaf = const Value.absent(),
+    this.roomId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.status = const Value.absent(),
+    this.assignedStaffId = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  RoomChargesCompanion.insert({
+  HousekeepingTasksCompanion.insert({
     required String id,
     required String createdAt,
     required String updatedAt,
     this.deletedAt = const Value.absent(),
     required String originDeviceId,
-    required String reservationId,
-    required String orderId,
-    required int amountXaf,
+    required String roomId,
+    required String day,
+    required String kind,
+    required String status,
+    this.assignedStaffId = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        createdAt = Value(createdAt),
        updatedAt = Value(updatedAt),
        originDeviceId = Value(originDeviceId),
-       reservationId = Value(reservationId),
-       orderId = Value(orderId),
-       amountXaf = Value(amountXaf);
-  static Insertable<RoomChargesData> custom({
+       roomId = Value(roomId),
+       day = Value(day),
+       kind = Value(kind),
+       status = Value(status);
+  static Insertable<HousekeepingTasksData> custom({
     Expression<String>? id,
     Expression<String>? createdAt,
     Expression<String>? updatedAt,
     Expression<String>? deletedAt,
     Expression<String>? originDeviceId,
-    Expression<String>? reservationId,
-    Expression<String>? orderId,
-    Expression<int>? amountXaf,
+    Expression<String>? roomId,
+    Expression<String>? day,
+    Expression<String>? kind,
+    Expression<String>? status,
+    Expression<String>? assignedStaffId,
+    Expression<String>? notes,
+    Expression<String>? startedAt,
+    Expression<String>? finishedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -17726,33 +17529,48 @@ class RoomChargesCompanion extends UpdateCompanion<RoomChargesData> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (originDeviceId != null) 'origin_device_id': originDeviceId,
-      if (reservationId != null) 'reservation_id': reservationId,
-      if (orderId != null) 'order_id': orderId,
-      if (amountXaf != null) 'amount_xaf': amountXaf,
+      if (roomId != null) 'room_id': roomId,
+      if (day != null) 'day': day,
+      if (kind != null) 'kind': kind,
+      if (status != null) 'status': status,
+      if (assignedStaffId != null) 'assigned_staff_id': assignedStaffId,
+      if (notes != null) 'notes': notes,
+      if (startedAt != null) 'started_at': startedAt,
+      if (finishedAt != null) 'finished_at': finishedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  RoomChargesCompanion copyWith({
+  HousekeepingTasksCompanion copyWith({
     Value<String>? id,
     Value<String>? createdAt,
     Value<String>? updatedAt,
     Value<String?>? deletedAt,
     Value<String>? originDeviceId,
-    Value<String>? reservationId,
-    Value<String>? orderId,
-    Value<int>? amountXaf,
+    Value<String>? roomId,
+    Value<String>? day,
+    Value<String>? kind,
+    Value<String>? status,
+    Value<String?>? assignedStaffId,
+    Value<String?>? notes,
+    Value<String?>? startedAt,
+    Value<String?>? finishedAt,
     Value<int>? rowid,
   }) {
-    return RoomChargesCompanion(
+    return HousekeepingTasksCompanion(
       id: id ?? this.id,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
       originDeviceId: originDeviceId ?? this.originDeviceId,
-      reservationId: reservationId ?? this.reservationId,
-      orderId: orderId ?? this.orderId,
-      amountXaf: amountXaf ?? this.amountXaf,
+      roomId: roomId ?? this.roomId,
+      day: day ?? this.day,
+      kind: kind ?? this.kind,
+      status: status ?? this.status,
+      assignedStaffId: assignedStaffId ?? this.assignedStaffId,
+      notes: notes ?? this.notes,
+      startedAt: startedAt ?? this.startedAt,
+      finishedAt: finishedAt ?? this.finishedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -17775,14 +17593,29 @@ class RoomChargesCompanion extends UpdateCompanion<RoomChargesData> {
     if (originDeviceId.present) {
       map['origin_device_id'] = Variable<String>(originDeviceId.value);
     }
-    if (reservationId.present) {
-      map['reservation_id'] = Variable<String>(reservationId.value);
+    if (roomId.present) {
+      map['room_id'] = Variable<String>(roomId.value);
     }
-    if (orderId.present) {
-      map['order_id'] = Variable<String>(orderId.value);
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
     }
-    if (amountXaf.present) {
-      map['amount_xaf'] = Variable<int>(amountXaf.value);
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (assignedStaffId.present) {
+      map['assigned_staff_id'] = Variable<String>(assignedStaffId.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<String>(startedAt.value);
+    }
+    if (finishedAt.present) {
+      map['finished_at'] = Variable<String>(finishedAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -17792,15 +17625,20 @@ class RoomChargesCompanion extends UpdateCompanion<RoomChargesData> {
 
   @override
   String toString() {
-    return (StringBuffer('RoomChargesCompanion(')
+    return (StringBuffer('HousekeepingTasksCompanion(')
           ..write('id: $id, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('originDeviceId: $originDeviceId, ')
-          ..write('reservationId: $reservationId, ')
-          ..write('orderId: $orderId, ')
-          ..write('amountXaf: $amountXaf, ')
+          ..write('roomId: $roomId, ')
+          ..write('day: $day, ')
+          ..write('kind: $kind, ')
+          ..write('status: $status, ')
+          ..write('assignedStaffId: $assignedStaffId, ')
+          ..write('notes: $notes, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -17849,8 +17687,8 @@ class DatabaseAtV10 extends GeneratedDatabase {
   late final ReservationPayments reservationPayments = ReservationPayments(
     this,
   );
-  late final GuestRegistrations guestRegistrations = GuestRegistrations(this);
-  late final RoomCharges roomCharges = RoomCharges(this);
+  late final RoomStatuses roomStatuses = RoomStatuses(this);
+  late final HousekeepingTasks housekeepingTasks = HousekeepingTasks(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -17887,8 +17725,8 @@ class DatabaseAtV10 extends GeneratedDatabase {
     rooms,
     reservations,
     reservationPayments,
-    guestRegistrations,
-    roomCharges,
+    roomStatuses,
+    housekeepingTasks,
   ];
   @override
   int get schemaVersion => 10;

@@ -14,12 +14,12 @@ Des hôtels et hôtels-restaurants du Cameroun ont les mêmes besoins de fond qu
 - **Acomptes** (`reservation_payments`) : ajout seul (déclencheurs SQLite), référence obligatoire pour Mobile Money. Ils seront repris dans la note du séjour au module 2.
 - **Annulation** : motif obligatoire, inscrite au journal d'audit (`reservationCancelled`) avec les acomptes reçus.
 
-- **Arrivée** (v10) : possible à partir de la date d'arrivée ; fiche de police obligatoire (nom, nationalité, pièce d'identité), une par réservation avec l'identifiant de la réservation pour éviter les doublons entre appareils. Pendant le séjour, seuls le départ (prolongation ou départ anticipé), le tarif, les personnes et les remarques changent.
+- **Arrivée** (v11) : possible à partir de la date d'arrivée ; fiche de police obligatoire (nom, nationalité, pièce d'identité), une par réservation avec l'identifiant de la réservation pour éviter les doublons entre appareils. Pendant le séjour, seuls le départ (prolongation ou départ anticipé), le tarif, les personnes et les remarques changent.
 - **Note unique** : la caisse propose « Sur la chambre » pour un client en séjour. Le ticket est encaissé normalement (stock, fidélité, rapport Z) avec la méthode de paiement `roomCharge` et la référence de la réservation, et rattaché au séjour par `room_charges` (ajout seul, un ticket sur une seule chambre). La note = hébergement + ces tickets − paiements de la réception.
 - **Départ** : refusé tant que la note n'est pas soldée ; la note s'imprime en ticket thermique ou en PDF.
 
 ## Conséquences
-- Schémas v9 et v10, ajouts seulement.
+- Schémas v9 et v11, ajouts seulement.
 - Dans le rapport Z de la caisse, « Sur la chambre » apparaît comme un moyen de paiement à part (pas d'espèces attendues). Les encaissements de la réception (`reservation_payments`) et la facture conforme de l'hébergement relèvent des rapports hôteliers, module suivant.
 - L'onglet Hôtel est visible sur tous les appareils ; un réglage pour le masquer dans les restaurants sans hébergement viendra avec le paramétrage de l'établissement.
 - Les acomptes Mobile Money sont saisis avec leur référence ; la demande de paiement SasPay rattachée à une réservation viendra avec la note unique.
