@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:gestia/core/database/app_database.steps.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/features/customers/data/customer_tables.dart';
+import 'package:gestia/features/customers/domain/loyalty.dart';
+import 'package:gestia/features/customers/domain/messaging.dart';
 import 'package:gestia/features/inventory/data/inventory_tables.dart';
 import 'package:gestia/features/inventory/domain/stock_enums.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
@@ -42,13 +44,15 @@ part 'app_database.g.dart';
     MobileMoneyTransactions,
     InventoryCounts,
     InventoryCountLines,
+    LoyaltyTransactions,
+    OutboundMessages,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 5;
+  static const latestSchemaVersion = 6;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -127,9 +131,46 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v6 : clients et fidélité (consentement marketing, journal de
+        // points, file des SMS / WhatsApp). Ajouts seulement ; l'ancien
+        // compteur `customers.loyalty_points` est repris dans le journal.
+        from5To6: (m, schema) async {
+          await m.addColumn(
+            schema.customers,
+            schema.customers.marketingConsent,
+          );
+          await m.addColumn(
+            schema.customers,
+            schema.customers.consentUpdatedAt,
+          );
+          await m.createTable(schema.loyaltyTransactions);
+          await m.createTable(schema.outboundMessages);
+          await customStatement(_migrateLegacyPoints);
+          for (final sql in _customerIndexes) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
+
+  /// Reprise des soldes v5 dans le journal. L'identifiant est dérivé du
+  /// client : chaque appareil produit la même écriture, sans doublon une
+  /// fois synchronisée.
+  static const _migrateLegacyPoints =
+      'INSERT INTO loyalty_transactions '
+      '(id, customer_id, order_id, kind, points, note, created_at, '
+      'updated_at, deleted_at, origin_device_id) '
+      "SELECT 'v6-' || id, id, NULL, 'adjustment', loyalty_points, "
+      "'Reprise du solde existant', updated_at, updated_at, NULL, "
+      'origin_device_id FROM customers WHERE loyalty_points <> 0';
+
+  static const _customerIndexes = [
+    'CREATE INDEX idx_orders_customer ON orders (customer_id)',
+    'CREATE INDEX idx_loyalty_customer ON loyalty_transactions (customer_id)',
+    'CREATE INDEX idx_loyalty_order ON loyalty_transactions (order_id)',
+    'CREATE INDEX idx_messages_status ON outbound_messages (status)',
+  ];
 
   static const _mobileMoneyIndexes = [
     'CREATE INDEX idx_momo_tx_order ON mobile_money_transactions (order_id)',
@@ -153,6 +194,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX idx_sync_outbox_pending ON sync_outbox (synced_at)',
       ..._mobileMoneyIndexes,
       ..._inventoryIndexes,
+      ..._customerIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);

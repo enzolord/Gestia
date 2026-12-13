@@ -20,13 +20,24 @@ class CashReceipt {
     required this.ticketNumber,
     required this.totalXaf,
     required this.receivedXaf,
+    this.discountXaf = 0,
+    this.pointsRedeemed = 0,
+    this.pointsEarned = 0,
   });
 
   final String ticketNumber;
   final int totalXaf;
   final int receivedXaf;
 
-  int get changeXaf => receivedXaf - totalXaf;
+  /// Réduction réglée en points de fidélité.
+  final int discountXaf;
+  final int pointsRedeemed;
+  final int pointsEarned;
+
+  /// Reste à payer en espèces après la réduction fidélité.
+  int get dueXaf => totalXaf - discountXaf;
+
+  int get changeXaf => receivedXaf - dueXaf;
 }
 
 /// Table de la salle proposée à l'ouverture d'un ticket.
@@ -60,9 +71,17 @@ abstract interface class PosRepository {
   /// Envoie en cuisine les lignes non encore envoyées.
   Future<void> sendToKitchen(String orderId);
 
+  /// Associe un client au ticket (ou le retire avec `null`).
+  Future<void> attachCustomer(String orderId, String? customerId);
+
   /// Encaisse le ticket en espèces. Les lignes non envoyées le sont au
-  /// passage.
-  Future<CashReceipt> payCash(String orderId, {required int receivedXaf});
+  /// passage. [redeemPoints] points de fidélité du client du ticket
+  /// réduisent le montant dû.
+  Future<CashReceipt> payCash(
+    String orderId, {
+    required int receivedXaf,
+    int redeemPoints = 0,
+  });
 
   /// Annule un ticket dont rien n'est encore parti en cuisine.
   Future<void> cancel(String orderId);

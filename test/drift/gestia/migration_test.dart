@@ -12,6 +12,7 @@ import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v6.dart' as v6;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -200,6 +201,50 @@ void main() {
         expect(move.note, isNull);
         expect(await newDb.select(newDb.inventoryCounts).get(), isEmpty);
         expect(await newDb.select(newDb.inventoryCountLines).get(), isEmpty);
+      },
+    );
+  });
+
+  test('v5 -> v6 reprend les points dans le journal de fidélité', () async {
+    final at = DateTime.utc(2026, 12, 1).toIso8601String();
+    await verifier.testWithDataIntegrity(
+      oldVersion: 5,
+      newVersion: 6,
+      createOld: v5.DatabaseAtV5.new,
+      createNew: v6.DatabaseAtV6.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.customers, [
+          v5.CustomersCompanion.insert(
+            id: 'cust-1',
+            createdAt: at,
+            updatedAt: at,
+            originDeviceId: 'device-1',
+            fullName: 'Aïcha',
+            phone: const Value('+237699123456'),
+            loyaltyPoints: const Value(120),
+          ),
+          v5.CustomersCompanion.insert(
+            id: 'cust-2',
+            createdAt: at,
+            updatedAt: at,
+            originDeviceId: 'device-1',
+            fullName: 'Paul',
+          ),
+        ]);
+      },
+      validateItems: (newDb) async {
+        final customers = await newDb.select(newDb.customers).get();
+        expect(customers, hasLength(2));
+        expect(customers.every((c) => c.marketingConsent == 0), isTrue);
+        expect(customers.every((c) => c.consentUpdatedAt == null), isTrue);
+        final ledger = await newDb.select(newDb.loyaltyTransactions).get();
+        expect(ledger, hasLength(1));
+        expect(ledger.single.id, 'v6-cust-1');
+        expect(ledger.single.customerId, 'cust-1');
+        expect(ledger.single.kind, 'adjustment');
+        expect(ledger.single.points, 120);
+        expect(await newDb.select(newDb.outboundMessages).get(), isEmpty);
       },
     );
   });

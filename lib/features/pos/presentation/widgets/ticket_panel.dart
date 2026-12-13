@@ -2,6 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/ui/empty_state.dart';
 import 'package:gestia/core/ui/money.dart';
+import 'package:gestia/features/customers/domain/customer.dart';
+import 'package:gestia/features/customers/presentation/customer_providers.dart';
+import 'package:gestia/features/customers/presentation/widgets/customer_picker_dialog.dart';
+import 'package:gestia/features/customers/presentation/widgets/loyalty_redeem_dialog.dart';
 import 'package:gestia/features/payments/domain/mobile_money.dart';
 import 'package:gestia/features/payments/presentation/widgets/mobile_money_attention_banner.dart';
 import 'package:gestia/features/payments/presentation/widgets/mobile_money_payment_dialog.dart';
@@ -30,6 +34,8 @@ class TicketPanel extends ConsumerWidget {
           _Header(order.value),
           const Divider(height: 1),
           const MobileMoneyAttentionBanner(),
+          if (order.value case final current? when current.isActive)
+            _CustomerBar(current),
           Expanded(
             child: order.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -393,8 +399,8 @@ class _Footer extends ConsumerWidget {
     switch (method) {
       case PaymentMethod.cash:
         await _payCash(context, ref);
-      case PaymentMethod.card:
-        // Pas encore proposé à la caisse.
+      case PaymentMethod.card || PaymentMethod.loyalty:
+        // Carte : pas encore proposée. Points : proposés avec les espèces.
         return;
       case PaymentMethod.orangeMoney:
         await _payMobileMoney(context, ref, MobileMoneyOperator.orangeMoney);
@@ -404,15 +410,35 @@ class _Footer extends ConsumerWidget {
   }
 
   Future<void> _payCash(BuildContext context, WidgetRef ref) async {
+    final program = ref.read(loyaltyProgramProvider);
+    var redeem = 0;
+    if (order.customer case final customer?
+        when program.maxRedeemable(
+              balance: customer.loyaltyPoints,
+              totalXaf: order.totalXaf,
+            ) >
+            0) {
+      final choice = await showDialog<int>(
+        context: context,
+        builder: (_) => LoyaltyRedeemDialog(
+          program: program,
+          balance: customer.loyaltyPoints,
+          totalXaf: order.totalXaf,
+        ),
+      );
+      if (choice == null || !context.mounted) return;
+      redeem = choice;
+    }
+    final due = order.totalXaf - program.discountXaf(redeem);
     final received = await showDialog<int>(
       context: context,
-      builder: (_) => CashPaymentDialog(totalXaf: order.totalXaf),
+      builder: (_) => CashPaymentDialog(totalXaf: due),
     );
     if (received == null || !context.mounted) return;
     final receipt = await runPosAction(
       context,
       ref,
-      (r) => r.payCash(order.id, receivedXaf: received),
+      (r) => r.payCash(order.id, receivedXaf: received, redeemPoints: redeem),
     );
     if (receipt == null || !context.mounted) return;
     ref.read(currentOrderIdProvider.notifier).current = null;
@@ -420,7 +446,8 @@ class _Footer extends ConsumerWidget {
       SnackBar(
         content: Text(
           'Ticket ${receipt.ticketNumber} encaissé · monnaie à rendre : '
-          '${formatXaf(receipt.changeXaf)}',
+          '${formatXaf(receipt.changeXaf)}'
+          '${receipt.pointsEarned > 0 ? ' · +${receipt.pointsEarned} pts' : ''}',
         ),
       ),
     );
@@ -452,6 +479,85 @@ class _Footer extends ConsumerWidget {
               : 'Ticket ${order.ticketNumber} payé par ${tx.operator.label}',
         ),
       ),
+    );
+  }
+}
+
+/// Client du ticket : recherche par numéro, solde de points.
+class _CustomerBar extends ConsumerWidget {
+  const _CustomerBar(this.order);
+
+  final PosOrder order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final customer = order.customer;
+    final p = GestiaPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+      child: customer == null
+          ? Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('ticket-attach-customer'),
+                onPressed: () => _pick(context, ref),
+                icon: const Icon(Icons.person_add_alt),
+                label: const Text('Associer un client'),
+              ),
+            )
+          : Row(
+              children: [
+                Icon(Icons.person, color: p.successFg),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    customer.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.warningBg,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${customer.loyaltyPoints} pts',
+                    style: TextStyle(
+                      color: p.warningFg,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Retirer le client',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => runPosAction(
+                    context,
+                    ref,
+                    (r) => r.attachCustomer(order.id, null),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Future<void> _pick(BuildContext context, WidgetRef ref) async {
+    final picked = await showDialog<Customer>(
+      context: context,
+      builder: (_) => const CustomerPickerDialog(),
+    );
+    if (picked == null || !context.mounted) return;
+    await runPosAction(
+      context,
+      ref,
+      (r) => r.attachCustomer(order.id, picked.id),
     );
   }
 }

@@ -1,8 +1,8 @@
 # Base de données
 
-SQLite locale sur chaque appareil, via drift. Schéma **v5** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
+SQLite locale sur chaque appareil, via drift. Schéma **v6** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
 
-## Tables (v5)
+## Tables (v6)
 
 | Table | Module | Rôle |
 |---|---|---|
@@ -13,7 +13,7 @@ SQLite locale sur chaque appareil, via drift. Schéma **v5** (`AppDatabase.lates
 | `menu_categories` | menu | Catégories de la carte, `sortOrder` |
 | `menu_items` | menu | Articles : `priceXaf` >= 0, disponibilité, envoi en cuisine |
 | `dining_tables` | menu | Tables de la salle |
-| `customers` | customers | Clients : nom, téléphone (E.164), notes, points de fidélité |
+| `customers` | customers | Clients : nom, téléphone (E.164, unique parmi les clients actifs), notes, `marketingConsent` et `consentUpdatedAt` (v6). `loyaltyPoints` est obsolète depuis v6 (repris dans le journal, plus écrit) |
 | `orders` | pos | Commandes : ticket (`C1-0042`), statut, type, table, client, serveur, `totalXaf` |
 | `order_lines` | pos | Lignes : snapshot nom/prix, quantité > 0, statut cuisine, `sentToKitchenAt` (v2) |
 | `payments` | pos | Paiements : méthode, `amountXaf` > 0, référence Mobile Money |
@@ -23,6 +23,8 @@ SQLite locale sur chaque appareil, via drift. Schéma **v5** (`AppDatabase.lates
 | `mobile_money_transactions` | payments | Demandes et confirmations Orange Money / MTN MoMo, toujours liées à un ticket (v4) |
 | `inventory_counts` | inventory | Inventaires physiques (v5) |
 | `inventory_count_lines` | inventory | Stock théorique figé et stock compté par ingrédient (v5) |
+| `loyalty_transactions` | customers | Journal des points en ajout seul : `kind` (`earn`, `redeem`, `adjustment`), `points` signés, ticket lié (v6) |
+| `outbound_messages` | customers | File SMS / WhatsApp propre à l'appareil, **jamais synchronisée** : canal, finalité (`transactional`, `marketing`), statut, essais (v6) |
 
 ## Conventions
 
@@ -32,6 +34,8 @@ SQLite locale sur chaque appareil, via drift. Schéma **v5** (`AppDatabase.lates
 - **Argent** : entiers en XAF, colonnes `*Xaf`. Jamais de flottants.
 - **Snapshots** : `order_lines` copie `nameSnapshot` et `unitPriceXaf` ; l'historique ne change pas si la carte change.
 - **Stock** : la quantité = somme des `stock_movements.delta`. Pas de compteur partagé, donc pas de conflit. L'encaissement d'un ticket (espèces ou Mobile Money) déduit fiche technique × quantité vendue (mouvements `sale`, une seule fois par ticket). Un inventaire fige le stock théorique, enregistre le compté et corrige l'écart par un mouvement `inventory` : l'écart non expliqué est le coulage.
+- **Fidélité** : le solde = somme de `loyalty_transactions.points`. 1 point par tranche de 100 FCFA payés, 1 point = 2 FCFA, utilisable dès 50 points (`LoyaltyProgram`). Les points utilisés sont enregistrés comme un paiement `loyalty` du ticket (la somme des paiements reste égale au total) et ne rapportent pas de points.
+- **Données personnelles** : un message `marketing` exige `customers.marketingConsent` ; la date du consentement est conservée. Les messages ne quittent pas l'appareil qui les a créés.
 - **Clés étrangères** activées (`PRAGMA foreign_keys = ON` à l'ouverture).
 - Énumérations stockées par nom (`textEnum`).
 
@@ -44,10 +48,11 @@ SQLite locale sur chaque appareil, via drift. Schéma **v5** (`AppDatabase.lates
 | v3 | Réseau local : `sync_outbox.origin_device_id`, table `sync_inbox` |
 | v4 | Table `mobile_money_transactions` et index `idx_momo_tx_order`, `idx_momo_tx_status` |
 | v5 | Stocks : `stock_items.unit_cost_xaf`, `stock_movements.inventory_count_id` et `note`, tables `inventory_counts` et `inventory_count_lines`, index `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`. Ajouts seulement |
+| v6 | Clients et fidélité : `customers.marketing_consent` et `consent_updated_at`, tables `loyalty_transactions` et `outbound_messages`, index `idx_orders_customer`, `idx_loyalty_customer`, `idx_loyalty_order`, `idx_messages_status`. Les soldes `customers.loyalty_points` non nuls sont repris en écritures `adjustment` d'identifiant `v6-<client>` (identique sur chaque appareil). Ajouts seulement |
 
 ## Index
 
-`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`), `idx_momo_tx_order`, `idx_momo_tx_status`, `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`. Créés dans `onCreate` via `_createIndexes`.
+`idx_customers_phone`, `idx_orders_status`, `idx_order_lines_order`, `idx_order_lines_kitchen`, `idx_payments_order`, `idx_stock_movements_item`, `idx_sync_outbox_pending` (sur `synced_at`), `idx_momo_tx_order`, `idx_momo_tx_status`, `idx_recipe_lines_menu_item`, `idx_stock_movements_order`, `idx_count_lines_count`, `idx_orders_customer`, `idx_loyalty_customer`, `idx_loyalty_order`, `idx_messages_status`. Créés dans `onCreate` via `_createIndexes`.
 
 ## Modifier le schéma
 
