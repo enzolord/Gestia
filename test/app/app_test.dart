@@ -56,7 +56,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.people));
+    await tester.tap(find.byIcon(Icons.people_outline));
     await tester.pumpAndSettle();
 
     expect(find.text('Awa Ngono'), findsOneWidget);
@@ -68,7 +68,7 @@ void main() {
   testWidgets('affiche un état vide sans client', (tester) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.people));
+    await tester.tap(find.byIcon(Icons.people_outline));
     await tester.pumpAndSettle();
 
     expect(find.text('Aucun client pour le moment.'), findsOneWidget);

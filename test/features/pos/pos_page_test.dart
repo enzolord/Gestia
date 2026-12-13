@@ -58,11 +58,17 @@ void main() {
       find.text('Envoyé en cuisine. Fonctionne aussi sans Internet.'),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
+    expect(find.byIcon(Icons.done_all), findsNWidgets(2));
 
     await tester.tap(find.text('Encaisser'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '15000');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '15000',
+    );
     await tester.pumpAndSettle();
     expect(find.text('Monnaie à rendre : 1 000 FCFA'), findsOneWidget);
     await tester.tap(find.text('Valider le paiement'));
@@ -85,7 +91,13 @@ void main() {
 
     await tester.tap(find.text('Encaisser'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '3000');
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      '3000',
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Il manque 500 FCFA'), findsOneWidget);
@@ -109,6 +121,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sur place · Table 4'), findsOneWidget);
+
+    await unmount(tester);
+  });
+
+  testWidgets('recherche un plat sans tenir compte des accents', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Charger la carte de démonstration'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'ndole');
+    await tester.pumpAndSettle();
+    expect(find.text('Ndolé crevettes'), findsOneWidget);
+    expect(find.text('Poulet DG'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Aucun article ne correspond'), findsOneWidget);
 
     await unmount(tester);
   });

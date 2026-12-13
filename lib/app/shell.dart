@@ -1,18 +1,25 @@
+import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/ui/sync_status_indicator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum AppDestination {
-  pos('/caisse', 'Caisse', Icons.point_of_sale),
-  kitchen('/cuisine', 'Cuisine', Icons.soup_kitchen),
-  inventory('/stocks', 'Stocks', Icons.inventory_2),
-  customers('/clients', 'Clients', Icons.people);
+  pos('/caisse', 'Caisse', Icons.point_of_sale, Icons.point_of_sale_outlined),
+  kitchen(
+    '/cuisine',
+    'Cuisine',
+    Icons.soup_kitchen,
+    Icons.soup_kitchen_outlined,
+  ),
+  inventory('/stocks', 'Stocks', Icons.inventory_2, Icons.inventory_2_outlined),
+  customers('/clients', 'Clients', Icons.people, Icons.people_outline);
 
-  AppDestination(this.path, this.label, this.icon);
+  AppDestination(this.path, this.label, this.icon, this.outlinedIcon);
 
   final String path;
   final String label;
   final IconData icon;
+  final IconData outlinedIcon;
 }
 
 /// Coque adaptative : barre du bas sur téléphone, rail latéral sur
@@ -30,7 +37,10 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
-    final title = Text(AppDestination.values[shell.currentIndex].label);
+    final title = _Title(
+      label: AppDestination.values[shell.currentIndex].label,
+      showBrand: wide,
+    );
     final actions = [
       Padding(
         padding: const EdgeInsets.only(right: 12),
@@ -39,22 +49,26 @@ class AppShell extends StatelessWidget {
     ];
     if (wide) {
       return Scaffold(
-        appBar: AppBar(title: title, actions: actions),
+        appBar: AppBar(title: title, actions: actions, toolbarHeight: 64),
         body: Row(
           children: [
             NavigationRail(
               selectedIndex: shell.currentIndex,
               onDestinationSelected: _go,
               labelType: NavigationRailLabelType.all,
+              minWidth: 88,
+              groupAlignment: -0.9,
               destinations: [
                 for (final d in AppDestination.values)
                   NavigationRailDestination(
-                    icon: Icon(d.icon),
+                    icon: Icon(d.outlinedIcon),
+                    selectedIcon: Icon(d.icon),
                     label: Text(d.label),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
                   ),
               ],
             ),
-            const VerticalDivider(width: 1),
+            VerticalDivider(width: 1, color: GestiaPalette.of(context).border),
             Expanded(child: shell),
           ],
         ),
@@ -68,8 +82,80 @@ class AppShell extends StatelessWidget {
         onDestinationSelected: _go,
         destinations: [
           for (final d in AppDestination.values)
-            NavigationDestination(icon: Icon(d.icon), label: d.label),
+            NavigationDestination(
+              icon: Icon(d.outlinedIcon),
+              selectedIcon: Icon(d.icon),
+              label: d.label,
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// Titre de la barre : logo et nom Gestia sur grand écran, puis le module.
+class _Title extends StatelessWidget {
+  const _Title({required this.label, required this.showBrand});
+
+  final String label;
+  final bool showBrand;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = GestiaPalette.of(context);
+    if (!showBrand) return Text(label);
+    return Row(
+      children: [
+        const GestiaLogo(),
+        const SizedBox(width: 10),
+        Text(
+          'Gestia',
+          style: TextStyle(
+            color: p.brand,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.5,
+          ),
+        ),
+        Container(
+          width: 1,
+          height: 24,
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          color: p.border,
+        ),
+        Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+      ],
+    );
+  }
+}
+
+/// Monogramme de la marque, dessiné en code (aucune image à charger).
+class GestiaLogo extends StatelessWidget {
+  const GestiaLogo({this.size = 32, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = GestiaPalette.of(context);
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: p.brand,
+          borderRadius: BorderRadius.circular(size * 0.3),
+        ),
+        child: Text(
+          'G',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onPrimary,
+            fontSize: size * 0.56,
+            fontWeight: FontWeight.w700,
+            height: 1,
+          ),
+        ),
       ),
     );
   }
