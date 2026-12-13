@@ -4,6 +4,7 @@ import 'package:gestia/core/database/outbox_recorder.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/core/ids/id_generator.dart';
 import 'package:gestia/core/time/clock.dart';
+import 'package:gestia/features/inventory/data/stock_ledger.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
 import 'package:gestia/features/payments/domain/mobile_money.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
@@ -29,6 +30,13 @@ class OrderSettlement {
   final String _deviceId;
 
   OutboxRecorder get _outbox => OutboxRecorder(_db, _clock);
+
+  late final _stock = StockLedger(
+    db: _db,
+    ids: _ids,
+    clock: _clock,
+    deviceId: _deviceId,
+  );
 
   Future<OrderRow?> findOrder(String orderId) =>
       (_db.select(_db.orders)
@@ -132,7 +140,8 @@ class OrderSettlement {
   }
 
   /// Encaisse le ticket : envoie les lignes restantes, enregistre le
-  /// paiement de [totalXaf] puis clôt le ticket. Renvoie le paiement créé
+  /// paiement de [totalXaf], clôt le ticket puis déduit du stock les
+  /// ingrédients des fiches techniques. Renvoie le paiement créé
   /// (`null` pour un ticket à 0 FCFA).
   Future<PaymentRow?> settle(
     OrderRow order, {
@@ -174,6 +183,8 @@ class OrderSettlement {
     );
     await _db.update(_db.orders).replace(paid);
     await recordOrder(paid);
+    // Consommation théorique (fiches techniques), base du suivi du coulage.
+    await _stock.consumeOrder(order.id);
     return payment;
   }
 
