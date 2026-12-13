@@ -1,11 +1,14 @@
 import 'package:gestia/app/shell.dart';
+import 'package:gestia/core/ui/sync_status_indicator.dart';
 import 'package:gestia/features/customers/presentation/customers_page.dart';
 import 'package:gestia/features/inventory/presentation/inventory_page.dart';
 import 'package:gestia/features/kitchen/presentation/kitchen_page.dart';
+import 'package:gestia/features/network/presentation/network_page.dart';
 import 'package:gestia/features/pos/presentation/pos_page.dart';
 import 'package:go_router/go_router.dart';
 
-/// Routes de la V1 : un onglet par module, état conservé entre onglets.
+/// Routes de la V1 : un onglet par module, état conservé entre onglets,
+/// plus les réglages du réseau local (ouverts depuis la pastille d'état).
 GoRouter buildRouter() => GoRouter(
   initialLocation: AppDestination.pos.path,
   routes: [
@@ -27,6 +30,10 @@ GoRouter buildRouter() => GoRouter(
             ],
           ),
       ],
+    ),
+    GoRoute(
+      path: SyncStatusIndicator.networkPath,
+      builder: (_, _) => const NetworkPage(),
     ),
   ],
 );

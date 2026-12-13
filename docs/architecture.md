@@ -28,7 +28,7 @@ Modules : `pos`, `kitchen`, `inventory`, `customers`, `menu`, `staff` (selon les
 | `ids` | `IdGenerator` / `UuidV7Generator` |
 | `time` | `Clock` / `SystemClock` (injectable pour les tests) |
 | `device` | `DeviceIdentity` : identifiant stable de l'appareil |
-| `sync` | Messages du protocole et interfaces réseau (implémentations à venir) |
+| `sync` | Protocole, moteurs serveur/client, application des changements et règles anti-fraude, transport WebSocket + annonce UDP (`transport/`) |
 | `ui` | Widgets partagés (ex. `ModulePlaceholder`) |
 | `providers.dart` | Fournisseurs Riverpod transverses |
 
@@ -59,7 +59,7 @@ ProviderScope(
 
 ## Appareils sur le réseau local
 
-La caisse principale (PC) héberge le serveur local. Les autres appareils la découvrent par mDNS et se connectent en WebSocket. Chacun garde sa propre base SQLite. (Implémentation réseau : à venir.)
+La caisse principale (PC) héberge le serveur local. Les autres appareils la découvrent par annonce UDP (ou adresse saisie) et se connectent en WebSocket. Chacun garde sa propre base SQLite. Rôle et code réseau se règlent dans l'écran « Réseau local » (module `features/network`). Détails : [sync.md](sync.md).
 
 ```mermaid
 flowchart LR

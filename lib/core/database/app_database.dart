@@ -25,6 +25,7 @@ part 'app_database.g.dart';
     LocalSettings,
     Devices,
     SyncOutbox,
+    SyncInbox,
     StaffMembers,
     MenuCategories,
     MenuItems,
@@ -42,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 2;
+  static const latestSchemaVersion = 3;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -88,6 +89,15 @@ class AppDatabase extends _$AppDatabase {
             schema.orderLines,
             schema.orderLines.sentToKitchenAt,
           );
+        },
+        // v3 : réseau local (origine des entrées relayées, file d'attente
+        // des modifications reçues pas encore applicables).
+        from2To3: (m, schema) async {
+          await m.addColumn(
+            schema.syncOutbox,
+            schema.syncOutbox.originDeviceId,
+          );
+          await m.createTable(schema.syncInbox);
         },
       ),
     );

@@ -38,4 +38,23 @@ class SyncOutbox extends Table {
   TextColumn get payload => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get syncedAt => dateTime().nullable()();
+
+  /// Appareil d'origine quand l'entrée est relayée par la caisse serveur ;
+  /// `null` pour une modification faite sur cet appareil.
+  TextColumn get originDeviceId => text().nullable()();
+}
+
+/// Modifications reçues qui n'ont pas encore pu être appliquées (ex. une
+/// ligne arrivée avant sa commande). Rejouées après chaque lot reçu.
+@DataClassName('InboxEntry')
+class SyncInbox extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get originDeviceId => text()();
+  TextColumn get entityTable => text()();
+  TextColumn get entityId => text()();
+  TextColumn get operation => text()();
+  TextColumn get payload => text()();
+  DateTimeColumn get receivedAt => dateTime()();
+  IntColumn get attempts => integer().withDefault(const Constant(0))();
+  TextColumn get lastError => text().nullable()();
 }
