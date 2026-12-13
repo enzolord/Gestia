@@ -154,6 +154,13 @@ class DriftCreditNoteRepository {
         );
       }
       final invoiceRow = await _invoice(invoiceId);
+      final orderId = invoiceRow.orderId;
+      if (orderId == null) {
+        throw const InvoicingException(
+          'Facture de séjour : l’avoir n’est pas encore disponible pour '
+          'l’hébergement.',
+        );
+      }
       final invoice = DriftInvoiceRepository.documentOf(invoiceRow);
       final previous = (await forInvoice(invoiceId)).map(documentOf).toList();
       final remaining = remainingCreditableQuantities(invoice, previous);
@@ -187,7 +194,7 @@ class DriftCreditNoteRepository {
       }
       final total = lines.fold(0, (s, l) => s + l.totalXaf);
       final refundable =
-          await _paidInMoney(invoiceRow.orderId) -
+          await _paidInMoney(orderId) -
           previous.fold(0, (s, n) => s + n.tax.inclTaxXaf);
       if (total > refundable) {
         throw InvoicingException(
@@ -233,7 +240,7 @@ class DriftCreditNoteRepository {
               sequence: sequence,
               number: number,
               invoiceId: invoiceId,
-              orderId: invoiceRow.orderId,
+              orderId: orderId,
               issuedAt: now,
               authorizedBy: authorizer.id,
               reason: motive,
@@ -256,10 +263,10 @@ class DriftCreditNoteRepository {
         operation: SyncOperation.upsert,
         payload: row.toJson(),
       );
-      if (restock) await _restock(invoiceRow.orderId, lines, number);
+      if (restock) await _restock(orderId, lines, number);
       final order = await (_db.select(
         _db.orders,
-      )..where((o) => o.id.equals(invoiceRow.orderId))).getSingle();
+      )..where((o) => o.id.equals(orderId))).getSingle();
       final pointsReversed = order.customerId == null
           ? 0
           : await _loyalty.reverseForOrder(

@@ -325,4 +325,77 @@ void main() {
     );
     await db.close();
   });
+
+  test('v12 -> v13 garde les factures, toujours inaltérables', () async {
+    final schema = await verifier.schemaAt(12);
+    const at = '2026-12-01T10:00:00.000Z';
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO staff_members (id, created_at, updated_at, '
+        "origin_device_id, display_name, role, pin_hash) VALUES ('s1', "
+        "'$at', '$at', 'd1', 'Awa', 'cashier', '!')",
+      )
+      ..execute(
+        'INSERT INTO orders (id, created_at, updated_at, origin_device_id, '
+        'ticket_number, status, type, staff_id, total_xaf, closed_at) '
+        "VALUES ('o1', '$at', '$at', 'd1', 'C1-0001', 'paid', 'dineIn', "
+        "'s1', 5000, '$at')",
+      )
+      ..execute(
+        'INSERT INTO invoices (id, created_at, updated_at, origin_device_id, '
+        'series, sequence, number, order_id, issued_at, total_excl_tax_xaf, '
+        'vat_xaf, total_incl_tax_xaf, content, previous_hash, content_hash) '
+        "VALUES ('i1', '$at', '$at', 'd1', 'FC1', 1, 'FC1-000001', 'o1', "
+        "'$at', 4193, 807, 5000, '{}', '0', 'h')",
+      );
+    // Déclencheurs et index posés par la v7 (absents du schéma généré) :
+    // la reconstruction de la table doit les conserver.
+    for (final event in ['UPDATE', 'DELETE']) {
+      schema.rawDatabase.execute(
+        'CREATE TRIGGER trg_invoices_no_${event.toLowerCase()} BEFORE $event '
+        "ON invoices BEGIN SELECT RAISE(ABORT, 'invoices : donnée "
+        "inaltérable'); END",
+      );
+    }
+    schema.rawDatabase.execute(
+      'CREATE INDEX idx_invoices_order ON invoices (order_id)',
+    );
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 13);
+    final indexes = await db
+        .customSelect(
+          "SELECT name FROM sqlite_master WHERE tbl_name = 'invoices' "
+          "AND type = 'index' AND name LIKE 'idx_%'",
+        )
+        .map((r) => r.read<String>('name'))
+        .get();
+    expect(
+      indexes,
+      containsAll(['idx_invoices_order', 'idx_invoices_reservation']),
+    );
+    final invoice = (await db.select(db.invoices).get()).single;
+    expect(invoice.orderId, 'o1');
+    expect(invoice.reservationId, isNull);
+    expect(invoice.contentHash, 'h');
+    await expectLater(
+      db.customStatement("UPDATE invoices SET content_hash = 'x'"),
+      throwsA(anything),
+    );
+    await expectLater(
+      db.customStatement('DELETE FROM invoices'),
+      throwsA(anything),
+    );
+    // Une facture porte un ticket ou un séjour, jamais aucun des deux.
+    await expectLater(
+      db.customStatement(
+        'INSERT INTO invoices (id, created_at, updated_at, '
+        'origin_device_id, series, sequence, number, issued_at, '
+        'total_excl_tax_xaf, vat_xaf, total_incl_tax_xaf, content, '
+        "previous_hash, content_hash) VALUES ('i2', '$at', '$at', 'd1', "
+        "'FC1', 2, 'FC1-000002', '$at', 0, 0, 0, '{}', 'h', 'h2')",
+      ),
+      throwsA(anything),
+    );
+    await db.close();
+  });
 }

@@ -42,9 +42,14 @@ class ClosingTab extends ConsumerWidget {
                   _Amount('Avoirs', formatXaf(pending.refundsXaf)),
                   _Amount('Ventes nettes', formatXaf(pending.netSalesXaf)),
                   _Amount('Annulations', '${pending.cancelledCount}'),
+                  if (pending.receptionCount > 0)
+                    _Amount(
+                      'Réception (${pending.receptionCount})',
+                      formatXaf(pending.receptionXaf),
+                    ),
                   _Amount(
                     'Espèces encaissées (net)',
-                    formatXaf(pending.cashSalesXaf - pending.cashRefundsXaf),
+                    formatXaf(pending.netCashInXaf),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -190,7 +195,7 @@ class _ZCloseDialogState extends ConsumerState<ZCloseDialog> {
   Widget build(BuildContext context) {
     final p = widget.pending;
     final staff = ref.watch(zReportStaffProvider).value ?? const [];
-    final expected = _floatXaf + p.cashSalesXaf - p.cashRefundsXaf;
+    final expected = _floatXaf + p.netCashInXaf;
     final counted = _countedXaf;
     final error = _error;
     final digits = [FilteringTextInputFormatter.digitsOnly];

@@ -40,6 +40,12 @@ abstract final class ZReportPrintable {
           if (d.payments.isEmpty) const PrintRow('Aucun encaissement'),
           for (final p in d.payments) PrintRow(p.method, xaf(p.amountXaf)),
         ]),
+        if (d.receptionCount > 0)
+          PrintSection(title: 'Réception (hôtel)', [
+            PrintRow('Paiements de séjour', '${d.receptionCount}'),
+            for (final r in d.reception) PrintRow(r.method, xaf(r.amountXaf)),
+            PrintRow('Total réception', xaf(d.receptionXaf), true),
+          ]),
         if (d.refunds.isNotEmpty)
           PrintSection(title: 'Remboursements', [
             for (final r in d.refunds)
@@ -52,6 +58,8 @@ abstract final class ZReportPrintable {
         PrintSection(title: 'Caisse espèces', [
           PrintRow('Fond de caisse', xaf(d.openingFloatXaf)),
           PrintRow('Ventes espèces', xaf(d.cashSalesXaf)),
+          if (d.receptionCount > 0)
+            PrintRow('Réception espèces', xaf(d.receptionCashXaf)),
           PrintRow('Remboursements espèces', '-${xaf(d.cashRefundsXaf)}'),
           PrintRow('Attendu', xaf(d.expectedCashXaf), true),
           PrintRow('Compté', xaf(d.countedCashXaf), true),

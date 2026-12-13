@@ -9,6 +9,7 @@ import 'package:gestia/core/time/clock.dart';
 import 'package:gestia/features/audit/data/audit_log.dart';
 import 'package:gestia/features/audit/domain/audit_action.dart';
 import 'package:gestia/features/audit/domain/audit_chain.dart';
+import 'package:gestia/features/hotel/domain/hotel_enums.dart';
 import 'package:gestia/features/invoicing/domain/e_invoicing.dart';
 import 'package:gestia/features/invoicing/domain/invoice_document.dart';
 import 'package:gestia/features/invoicing/domain/tax_regime.dart';
@@ -186,7 +187,14 @@ class DriftInvoiceRepository {
                 o.status.equals(OrderStatus.paid.name) &
                 o.id.isNotInQuery(
                   _db.selectOnly(_db.invoices)
-                    ..addColumns([_db.invoices.orderId]),
+                    ..addColumns([_db.invoices.orderId])
+                    ..where(_db.invoices.orderId.isNotNull()),
+                ) &
+                // Ticket mis sur la chambre : facturé avec le séjour.
+                o.id.isNotInQuery(
+                  _db.selectOnly(_db.roomCharges)
+                    ..addColumns([_db.roomCharges.orderId])
+                    ..where(_db.roomCharges.deletedAt.isNull()),
                 ),
           )
           ..orderBy([OrderingTerm.desc(o.closedAt)])
@@ -235,12 +243,7 @@ class DriftInvoiceRepository {
     String? customerNiu,
   }) {
     return _db.transaction(() async {
-      final seller = await profile();
-      if (seller == null) {
-        throw const InvoicingException(
-          'Renseignez d’abord l’identité de l’établissement (NIU, adresse).',
-        );
-      }
+      final seller = await _requireProfile();
       final order =
           await (_db.select(_db.orders)
                 ..where((o) => o.id.equals(orderId) & o.deletedAt.isNull()))
@@ -255,6 +258,16 @@ class DriftInvoiceRepository {
       if (already != null) {
         throw InvoicingException(
           'Ce ticket est déjà facturé (${already.number}).',
+        );
+      }
+      final charge =
+          await (_db.select(
+                _db.roomCharges,
+              )..where((c) => c.orderId.equals(orderId) & c.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (charge != null) {
+        throw const InvoicingException(
+          'Ticket mis sur la chambre : il sera facturé avec le séjour.',
         );
       }
       final lines =
@@ -276,106 +289,315 @@ class DriftInvoiceRepository {
         _db.staffMembers,
       )..where((s) => s.id.equals(order.staffId))).getSingleOrNull();
 
-      final series = await _series();
-      final last =
-          await (_db.select(_db.invoices)
-                ..where((i) => i.series.equals(series))
-                ..orderBy([(i) => OrderingTerm.desc(i.sequence)])
-                ..limit(1))
-              .getSingleOrNull();
-      final sequence = (last?.sequence ?? 0) + 1;
-      final number =
-          '$series-${sequence.toString().padLeft(_numberDigits, '0')}';
-      final now = _clock.now();
-      final total = lines.fold(0, (s, l) => s + l.quantity * l.unitPriceXaf);
-      final document = InvoiceDocument(
-        number: number,
-        issuedAt: now,
-        ticketNumber: order.ticketNumber,
-        seller: InvoiceSeller(
-          legalName: seller.legalName,
-          tradeName: seller.tradeName,
-          niu: seller.niu,
-          rccm: seller.rccm,
-          address: seller.address,
-          city: seller.city,
-          phone: seller.phone,
-          taxRegime: seller.taxRegime,
-          taxCenter: seller.taxCenter,
+      return await _seal(
+        document: (number, issuedAt) => InvoiceDocument(
+          number: number,
+          issuedAt: issuedAt,
+          ticketNumber: order.ticketNumber,
+          seller: _sellerOf(seller),
+          customerName: _blankToNull(customerName) ?? customer?.fullName,
+          customerNiu: _blankToNull(customerNiu)?.toUpperCase(),
+          staffName: staff?.displayName,
+          lines: [
+            for (final l in lines)
+              InvoiceLine(
+                name: l.nameSnapshot,
+                quantity: l.quantity,
+                unitPriceXaf: l.unitPriceXaf,
+              ),
+          ],
+          payments: [
+            for (final p in payments)
+              InvoicePayment(method: p.method.label, amountXaf: p.amountXaf),
+          ],
+          tax: _tax(
+            seller,
+            lines.fold(0, (s, l) => s + l.quantity * l.unitPriceXaf),
+          ),
         ),
-        customerName: _blankToNull(customerName) ?? customer?.fullName,
-        customerNiu: _blankToNull(customerNiu)?.toUpperCase(),
-        staffName: staff?.displayName,
-        lines: [
-          for (final l in lines)
-            InvoiceLine(
-              name: l.nameSnapshot,
-              quantity: l.quantity,
-              unitPriceXaf: l.unitPriceXaf,
-            ),
-        ],
-        payments: [
-          for (final p in payments)
-            InvoicePayment(method: p.method.label, amountXaf: p.amountXaf),
-        ],
-        tax: TaxBreakdown.fromInclTax(
-          total,
-          vatRateBp: seller.taxRegime.collectsVat ? cameroonVatRateBp : 0,
-        ),
-      );
-      final previousHash = last?.contentHash ?? genesisHash;
-      final content = canonicalJson(document.toJson());
-      final row = await _db
-          .into(_db.invoices)
-          .insertReturning(
-            InvoicesCompanion.insert(
-              id: _ids.newId(),
-              series: series,
-              sequence: sequence,
-              number: number,
-              orderId: orderId,
-              issuedAt: now,
-              staffId: Value(order.staffId),
-              totalExclTaxXaf: document.tax.exclTaxXaf,
-              vatXaf: document.tax.vatXaf,
-              totalInclTaxXaf: document.tax.inclTaxXaf,
-              content: content,
-              previousHash: previousHash,
-              contentHash: sealInvoice(content, previousHash),
-              createdAt: now,
-              updatedAt: now,
-              originDeviceId: _deviceId,
-            ),
-          );
-      await _outbox.record(
-        table: _db.invoices.actualTableName,
-        entityId: row.id,
-        operation: SyncOperation.upsert,
-        payload: row.toJson(),
-      );
-      await _db
-          .into(_db.eInvoiceSubmissions)
-          .insert(
-            EInvoiceSubmissionsCompanion.insert(
-              invoiceId: row.id,
-              status: EInvoiceStatus.queued,
-              updatedAt: now,
-            ),
-          );
-      await _audit.record(
-        AuditAction.invoiceIssued,
-        entityTable: _db.invoices.actualTableName,
-        entityId: row.id,
+        orderId: orderId,
         staffId: order.staffId,
-        amountXaf: document.tax.inclTaxXaf,
-        details: {
-          'number': number,
-          'ticketNumber': order.ticketNumber,
-          'contentHash': row.contentHash,
-        },
+        auditDetails: {'ticketNumber': order.ticketNumber},
       );
-      return row;
     });
+  }
+
+  /// Facture du séjour [reservationId], une fois le client parti :
+  /// hébergement (nuits × tarif figé) et détail des tickets mis sur la
+  /// chambre, réglés par les paiements de la réception. Une seule facture
+  /// par séjour ; les tickets qu'elle reprend ne se facturent plus à part.
+  Future<InvoiceRow> issueForStay(
+    String reservationId, {
+    String? customerName,
+    String? customerNiu,
+  }) {
+    return _db.transaction(() async {
+      final seller = await _requireProfile();
+      final stay =
+          await (_db.select(_db.reservations)..where(
+                (r) => r.id.equals(reservationId) & r.deletedAt.isNull(),
+              ))
+              .getSingleOrNull();
+      if (stay == null) throw const InvoicingException('Séjour introuvable.');
+      if (stay.status != ReservationStatus.checkedOut) {
+        throw const InvoicingException(
+          'La facture du séjour s’émet après le départ du client.',
+        );
+      }
+      final already = await (_db.select(
+        _db.invoices,
+      )..where((i) => i.reservationId.equals(reservationId))).getSingleOrNull();
+      if (already != null) {
+        throw InvoicingException(
+          'Ce séjour est déjà facturé (${already.number}).',
+        );
+      }
+      final room = await (_db.select(
+        _db.rooms,
+      )..where((r) => r.id.equals(stay.roomId))).getSingle();
+      final roomType = await (_db.select(
+        _db.roomTypes,
+      )..where((t) => t.id.equals(room.roomTypeId))).getSingleOrNull();
+      final card = await (_db.select(
+        _db.guestRegistrations,
+      )..where((g) => g.reservationId.equals(reservationId))).getSingleOrNull();
+      final nights = stay.departureDate.difference(stay.arrivalDate).inDays;
+
+      final c = _db.roomCharges;
+      final charged =
+          await (_db.select(c).join([
+                  innerJoin(_db.orders, _db.orders.id.equalsExp(c.orderId)),
+                ])
+                ..where(
+                  c.reservationId.equals(reservationId) & c.deletedAt.isNull(),
+                )
+                ..orderBy([OrderingTerm.asc(c.createdAt)]))
+              .get();
+      final orderIds = [for (final r in charged) r.readTable(c).orderId];
+      // Tickets facturés à part avant la v13 : jamais deux fois.
+      final invoicedApart = orderIds.isEmpty
+          ? <String>{}
+          : {
+              for (final i in await (_db.select(
+                _db.invoices,
+              )..where((i) => i.orderId.isIn(orderIds))).get())
+                i.orderId!,
+            };
+      final ticketLines = orderIds.isEmpty
+          ? <OrderLineRow>[]
+          : await (_db.select(_db.orderLines)
+                  ..where(
+                    (l) =>
+                        l.orderId.isIn(orderIds) &
+                        l.orderId.isNotIn(invoicedApart) &
+                        l.deletedAt.isNull(),
+                  )
+                  ..orderBy([(l) => OrderingTerm.asc(l.createdAt)]))
+                .get();
+      final ticketNumbers = {
+        for (final r in charged)
+          r.readTable(c).orderId: r.readTable(_db.orders).ticketNumber,
+      };
+      final lines = [
+        InvoiceLine(
+          name:
+              'Hébergement chambre ${room.number}'
+              '${roomType == null ? '' : ' (${roomType.name})'} · nuit',
+          quantity: nights,
+          unitPriceXaf: stay.nightlyRateXaf,
+        ),
+        for (final orderId in orderIds)
+          if (!invoicedApart.contains(orderId))
+            for (final l in ticketLines)
+              if (l.orderId == orderId)
+                InvoiceLine(
+                  name: '${l.nameSnapshot} (ticket ${ticketNumbers[orderId]})',
+                  quantity: l.quantity,
+                  unitPriceXaf: l.unitPriceXaf,
+                ),
+      ];
+      final total = lines.fold(0, (s, l) => s + l.totalXaf);
+      final paid = <String, int>{};
+      for (final p
+          in await (_db.select(_db.reservationPayments)
+                ..where(
+                  (p) =>
+                      p.reservationId.equals(reservationId) &
+                      p.deletedAt.isNull(),
+                )
+                ..orderBy([(p) => OrderingTerm.asc(p.createdAt)]))
+              .get()) {
+        paid.update(
+          p.method.label,
+          (v) => v + p.amountXaf,
+          ifAbsent: () => p.amountXaf,
+        );
+      }
+      final paidTotal = paid.values.fold(0, (s, v) => s + v);
+      // Part des paiements qui a réglé des tickets déjà facturés à part.
+      final settledApart = [
+        for (final r in charged)
+          if (invoicedApart.contains(r.readTable(c).orderId))
+            r.readTable(c).amountXaf,
+      ].fold(0, (s, v) => s + v);
+      final change = paidTotal - settledApart - total;
+      final stayLabel =
+          '${stay.reference} · chambre ${room.number} · '
+          'du ${_day(stay.arrivalDate)} au ${_day(stay.departureDate)}';
+      return await _seal(
+        document: (number, issuedAt) => InvoiceDocument(
+          number: number,
+          issuedAt: issuedAt,
+          ticketNumber: stay.reference,
+          stay: stayLabel,
+          seller: _sellerOf(seller),
+          customerName:
+              _blankToNull(customerName) ?? card?.fullName ?? stay.guestName,
+          customerNiu: _blankToNull(customerNiu)?.toUpperCase(),
+          lines: lines,
+          payments: [
+            for (final e in paid.entries)
+              InvoicePayment(method: e.key, amountXaf: e.value),
+            if (settledApart > 0)
+              InvoicePayment(
+                method: 'Tickets facturés à part',
+                amountXaf: -settledApart,
+              ),
+            if (change > 0)
+              InvoicePayment(method: 'Rendu au client', amountXaf: -change),
+          ],
+          tax: _tax(seller, total),
+        ),
+        reservationId: reservationId,
+        auditDetails: {'reservation': stay.reference},
+      );
+    });
+  }
+
+  /// Facture du séjour, s'il a été facturé.
+  Stream<IssuedInvoice?> watchStayInvoice(String reservationId) {
+    final i = _db.invoices;
+    final s = _db.eInvoiceSubmissions;
+    final query = _db.select(i).join([
+      leftOuterJoin(s, s.invoiceId.equalsExp(i.id)),
+    ])..where(i.reservationId.equals(reservationId));
+    return query.watchSingleOrNull().map(
+      (r) => r == null
+          ? null
+          : IssuedInvoice(
+              row: r.readTable(i),
+              document: documentOf(r.readTable(i)),
+              status: r.readTableOrNull(s)?.status,
+            ),
+    );
+  }
+
+  Future<BusinessProfileRow> _requireProfile() async {
+    final seller = await profile();
+    if (seller == null) {
+      throw const InvoicingException(
+        'Renseignez d’abord l’identité de l’établissement (NIU, adresse).',
+      );
+    }
+    return seller;
+  }
+
+  static InvoiceSeller _sellerOf(BusinessProfileRow seller) => InvoiceSeller(
+    legalName: seller.legalName,
+    tradeName: seller.tradeName,
+    niu: seller.niu,
+    rccm: seller.rccm,
+    address: seller.address,
+    city: seller.city,
+    phone: seller.phone,
+    taxRegime: seller.taxRegime,
+    taxCenter: seller.taxCenter,
+  );
+
+  static TaxBreakdown _tax(BusinessProfileRow seller, int inclTaxXaf) =>
+      TaxBreakdown.fromInclTax(
+        inclTaxXaf,
+        vatRateBp: seller.taxRegime.collectsVat ? cameroonVatRateBp : 0,
+      );
+
+  static String _day(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/'
+      '${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  /// Numérote, fige, scelle et chaîne la facture ; la met en file DGI et la
+  /// journalise. À appeler dans une transaction.
+  Future<InvoiceRow> _seal({
+    required InvoiceDocument Function(String number, DateTime issuedAt)
+    document,
+    String? orderId,
+    String? reservationId,
+    String? staffId,
+    Map<String, Object?> auditDetails = const {},
+  }) async {
+    final series = await _series();
+    final last =
+        await (_db.select(_db.invoices)
+              ..where((i) => i.series.equals(series))
+              ..orderBy([(i) => OrderingTerm.desc(i.sequence)])
+              ..limit(1))
+            .getSingleOrNull();
+    final sequence = (last?.sequence ?? 0) + 1;
+    final number = '$series-${sequence.toString().padLeft(_numberDigits, '0')}';
+    final now = _clock.now();
+    final doc = document(number, now);
+    final previousHash = last?.contentHash ?? genesisHash;
+    final content = canonicalJson(doc.toJson());
+    final row = await _db
+        .into(_db.invoices)
+        .insertReturning(
+          InvoicesCompanion.insert(
+            id: _ids.newId(),
+            series: series,
+            sequence: sequence,
+            number: number,
+            orderId: Value(orderId),
+            reservationId: Value(reservationId),
+            issuedAt: now,
+            staffId: Value(staffId),
+            totalExclTaxXaf: doc.tax.exclTaxXaf,
+            vatXaf: doc.tax.vatXaf,
+            totalInclTaxXaf: doc.tax.inclTaxXaf,
+            content: content,
+            previousHash: previousHash,
+            contentHash: sealInvoice(content, previousHash),
+            createdAt: now,
+            updatedAt: now,
+            originDeviceId: _deviceId,
+          ),
+        );
+    await _outbox.record(
+      table: _db.invoices.actualTableName,
+      entityId: row.id,
+      operation: SyncOperation.upsert,
+      payload: row.toJson(),
+    );
+    await _db
+        .into(_db.eInvoiceSubmissions)
+        .insert(
+          EInvoiceSubmissionsCompanion.insert(
+            invoiceId: row.id,
+            status: EInvoiceStatus.queued,
+            updatedAt: now,
+          ),
+        );
+    await _audit.record(
+      AuditAction.invoiceIssued,
+      entityTable: _db.invoices.actualTableName,
+      entityId: row.id,
+      staffId: staffId,
+      amountXaf: doc.tax.inclTaxXaf,
+      details: {
+        'number': number,
+        ...auditDetails,
+        'contentHash': row.contentHash,
+      },
+    );
+    return row;
   }
 
   /// Empreinte d'une facture : contenu canonique + empreinte précédente.

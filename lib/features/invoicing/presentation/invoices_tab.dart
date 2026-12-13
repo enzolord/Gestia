@@ -118,7 +118,7 @@ class InvoicesTab extends ConsumerWidget {
                     final customer = await showDialog<(String, String)>(
                       context: context,
                       builder: (_) =>
-                          _CustomerDialog(initialName: o.customerName),
+                          InvoiceCustomerDialog(initialName: o.customerName),
                     );
                     if (customer == null || !context.mounted) return;
                     await _run(context, ref, (r) async {
@@ -159,7 +159,7 @@ class InvoicesTab extends ConsumerWidget {
             subtitle: Text(
               [
                 InvoiceMentions.date(i.row.issuedAt),
-                'Ticket ${i.document.ticketNumber}',
+                i.document.sourceLine.replaceFirst(' : ', ' '),
                 ?i.document.customerName,
                 'DGI : ${i.status?.label ?? 'autre appareil'}',
               ].join(' · '),
@@ -223,16 +223,17 @@ class _Title extends StatelessWidget {
 }
 
 /// Client facturé (nom et NIU facultatifs, utiles pour une entreprise).
-class _CustomerDialog extends StatefulWidget {
-  const _CustomerDialog({this.initialName});
+/// Client et NIU facultatifs, avant d'émettre une facture.
+class InvoiceCustomerDialog extends StatefulWidget {
+  const InvoiceCustomerDialog({this.initialName, super.key});
 
   final String? initialName;
 
   @override
-  State<_CustomerDialog> createState() => _CustomerDialogState();
+  State<InvoiceCustomerDialog> createState() => _InvoiceCustomerDialogState();
 }
 
-class _CustomerDialogState extends State<_CustomerDialog> {
+class _InvoiceCustomerDialogState extends State<InvoiceCustomerDialog> {
   late final _name = TextEditingController(text: widget.initialName);
   final _niu = TextEditingController();
 
@@ -447,18 +448,20 @@ class InvoicePreviewDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Fermer'),
         ),
-        OutlinedButton.icon(
-          key: const Key('credit-note'),
-          onPressed: () {
-            Navigator.of(context).pop();
-            showDialog<void>(
-              context: context,
-              builder: (_) => CreditNoteDialog(invoice: invoice),
-            );
-          },
-          icon: const Icon(Icons.undo),
-          label: const Text('Émettre un avoir'),
-        ),
+        // Facture de séjour : pas encore d'avoir (voir ADR 0010).
+        if (invoice.row.orderId != null)
+          OutlinedButton.icon(
+            key: const Key('credit-note'),
+            onPressed: () {
+              Navigator.of(context).pop();
+              showDialog<void>(
+                context: context,
+                builder: (_) => CreditNoteDialog(invoice: invoice),
+              );
+            },
+            icon: const Icon(Icons.undo),
+            label: const Text('Émettre un avoir'),
+          ),
         FilledButton.icon(
           onPressed: () => _exportPdf(context),
           icon: const Icon(Icons.picture_as_pdf),

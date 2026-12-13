@@ -26,6 +26,20 @@ class ZSale {
   final List<(String method, int amountXaf, bool isDiscount)> payments;
 }
 
+/// Paiement encaissé à la réception (acompte ou solde d'un séjour).
+@immutable
+class ZReceptionPayment {
+  const ZReceptionPayment({
+    required this.method,
+    required this.amountXaf,
+    required this.isCash,
+  });
+
+  final String method;
+  final int amountXaf;
+  final bool isCash;
+}
+
 /// Avoir de la période.
 @immutable
 class ZRefund {
@@ -65,6 +79,9 @@ class ZReportDocument {
     required this.cashRefundsXaf,
     required this.countedCashXaf,
     required this.grandTotalXaf,
+    this.reception = const [],
+    this.receptionCount = 0,
+    this.receptionCashXaf = 0,
   });
 
   factory ZReportDocument.fromJson(Map<String, Object?> json) {
@@ -100,6 +117,10 @@ class ZReportDocument {
       cashRefundsXaf: json['cashRefundsXaf']! as int,
       countedCashXaf: json['countedCashXaf']! as int,
       grandTotalXaf: json['grandTotalXaf']! as int,
+      // Absents des Z émis avant la v13 (pas de réception).
+      reception: json.containsKey('reception') ? list('reception') : const [],
+      receptionCount: json['receptionCount'] as int? ?? 0,
+      receptionCashXaf: json['receptionCashXaf'] as int? ?? 0,
     );
   }
 
@@ -140,13 +161,27 @@ class ZReportDocument {
   /// Grand total perpétuel de la série, cette clôture incluse.
   final int grandTotalXaf;
 
+  /// Encaissements de la réception (acomptes, soldes de séjour) par moyen.
+  /// Ce sont des mouvements de caisse, pas des ventes : les tickets mis sur
+  /// la chambre sont déjà dans les ventes (moyen « note de chambre »).
+  final List<MethodAmount> reception;
+  final int receptionCount;
+  final int receptionCashXaf;
+
+  int get receptionXaf => reception.fold(0, (s, r) => s + r.amountXaf);
+
+  /// Espèces entrées sur la période : ventes et réception, moins les
+  /// remboursements.
+  int get netCashInXaf => cashSalesXaf + receptionCashXaf - cashRefundsXaf;
+
   int get refundsXaf => refunds.fold(0, (s, r) => s + r.amountXaf);
 
   /// Ventes nettes TTC : ventes moins avoirs.
   int get netSalesXaf => grossSalesXaf - refundsXaf;
 
-  /// Espèces attendues : fond de caisse + ventes − remboursements espèces.
-  int get expectedCashXaf => openingFloatXaf + cashSalesXaf - cashRefundsXaf;
+  /// Espèces attendues : fond de caisse + ventes + réception −
+  /// remboursements espèces.
+  int get expectedCashXaf => openingFloatXaf + netCashInXaf;
 
   /// Écart de caisse : positif = excédent, négatif = manquant.
   int get cashVarianceXaf => countedCashXaf - expectedCashXaf;
@@ -177,6 +212,13 @@ class ZReportDocument {
     'cashRefundsXaf': cashRefundsXaf,
     'countedCashXaf': countedCashXaf,
     'grandTotalXaf': grandTotalXaf,
+    // Seulement s'il y a eu de la réception : un Z sans hôtel garde le
+    // même contenu qu'avant la v13.
+    if (receptionCount > 0) ...{
+      'reception': [for (final r in reception) r.toJson()],
+      'receptionCount': receptionCount,
+      'receptionCashXaf': receptionCashXaf,
+    },
   };
 }
 
@@ -197,6 +239,7 @@ abstract final class ZReportBuilder {
     required int countedCashXaf,
     required int previousGrandTotalXaf,
     required String cashLabel,
+    List<ZReceptionPayment> reception = const [],
   }) {
     if (openingFloatXaf < 0 || countedCashXaf < 0) {
       throw ArgumentError('Montants de caisse négatifs');
@@ -221,6 +264,16 @@ abstract final class ZReportBuilder {
         ifAbsent: () => r.amountXaf,
       );
       if (r.isCash) cashRefunds += r.amountXaf;
+    }
+    final receptionByMethod = <String, int>{};
+    var receptionCash = 0;
+    for (final r in reception) {
+      receptionByMethod.update(
+        r.method,
+        (v) => v + r.amountXaf,
+        ifAbsent: () => r.amountXaf,
+      );
+      if (r.isCash) receptionCash += r.amountXaf;
     }
     List<MethodAmount> sorted(Map<String, int> m) =>
         [for (final e in m.entries) MethodAmount(e.key, e.value)]
@@ -249,6 +302,9 @@ abstract final class ZReportBuilder {
       cashRefundsXaf: cashRefunds,
       countedCashXaf: countedCashXaf,
       grandTotalXaf: previousGrandTotalXaf + net,
+      reception: sorted(receptionByMethod),
+      receptionCount: reception.length,
+      receptionCashXaf: receptionCash,
     );
   }
 }

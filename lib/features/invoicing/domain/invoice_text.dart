@@ -76,7 +76,7 @@ abstract final class ThermalInvoiceLayout {
     out.add(rule);
     center(InvoiceMentions.title(d));
     wrap('Date : ${InvoiceMentions.date(d.issuedAt)}');
-    wrap('Ticket : ${d.ticketNumber}');
+    wrap(d.sourceLine);
     if (d.staffName != null) wrap('Servi par : ${d.staffName}');
     if (d.customerName != null) wrap('Client : ${d.customerName}');
     if (d.customerNiu != null) wrap('NIU client : ${d.customerNiu}');
