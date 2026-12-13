@@ -2,12 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/ui/empty_state.dart';
 import 'package:gestia/core/ui/money.dart';
+import 'package:gestia/features/payments/domain/mobile_money.dart';
+import 'package:gestia/features/payments/presentation/widgets/mobile_money_attention_banner.dart';
+import 'package:gestia/features/payments/presentation/widgets/mobile_money_payment_dialog.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/pos_order.dart';
 import 'package:gestia/features/pos/presentation/pos_actions.dart';
 import 'package:gestia/features/pos/presentation/pos_providers.dart';
 import 'package:gestia/features/pos/presentation/widgets/cash_payment_dialog.dart';
 import 'package:gestia/features/pos/presentation/widgets/new_order_dialog.dart';
+import 'package:gestia/features/pos/presentation/widgets/payment_method_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Ticket en cours : lignes, quantités, total, envoi en cuisine et
@@ -25,6 +29,7 @@ class TicketPanel extends ConsumerWidget {
         children: [
           _Header(order.value),
           const Divider(height: 1),
+          const MobileMoneyAttentionBanner(),
           Expanded(
             child: order.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -380,6 +385,25 @@ class _Footer extends ConsumerWidget {
   }
 
   Future<void> _pay(BuildContext context, WidgetRef ref) async {
+    final method = await showDialog<PaymentMethod>(
+      context: context,
+      builder: (_) => PaymentMethodDialog(totalXaf: order.totalXaf),
+    );
+    if (method == null || !context.mounted) return;
+    switch (method) {
+      case PaymentMethod.cash:
+        await _payCash(context, ref);
+      case PaymentMethod.card:
+        // Pas encore proposé à la caisse.
+        return;
+      case PaymentMethod.orangeMoney:
+        await _payMobileMoney(context, ref, MobileMoneyOperator.orangeMoney);
+      case PaymentMethod.mtnMobileMoney:
+        await _payMobileMoney(context, ref, MobileMoneyOperator.mtnMomo);
+    }
+  }
+
+  Future<void> _payCash(BuildContext context, WidgetRef ref) async {
     final received = await showDialog<int>(
       context: context,
       builder: (_) => CashPaymentDialog(totalXaf: order.totalXaf),
@@ -397,6 +421,35 @@ class _Footer extends ConsumerWidget {
         content: Text(
           'Ticket ${receipt.ticketNumber} encaissé · monnaie à rendre : '
           '${formatXaf(receipt.changeXaf)}',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _payMobileMoney(
+    BuildContext context,
+    WidgetRef ref,
+    MobileMoneyOperator operator,
+  ) async {
+    final tx = await showDialog<MobileMoneyTransaction>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => MobileMoneyPaymentDialog(
+        orderId: order.id,
+        ticketNumber: order.ticketNumber,
+        totalXaf: order.totalXaf,
+        initialOperator: operator,
+      ),
+    );
+    if (tx == null || !context.mounted) return;
+    ref.read(currentOrderIdProvider.notifier).current = null;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          tx.status == MobileMoneyStatus.toReconcile
+              ? 'Ticket ${order.ticketNumber} encaissé · ${tx.operator.label}, '
+                    'référence à vérifier au retour d’Internet'
+              : 'Ticket ${order.ticketNumber} payé par ${tx.operator.label}',
         ),
       ),
     );

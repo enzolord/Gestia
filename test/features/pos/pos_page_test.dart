@@ -62,6 +62,8 @@ void main() {
 
     await tester.tap(find.text('Encaisser'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Espèces'));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -91,6 +93,8 @@ void main() {
 
     await tester.tap(find.text('Encaisser'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Espèces'));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -105,6 +109,74 @@ void main() {
       find.widgetWithText(FilledButton, 'Valider le paiement'),
     );
     expect(validate.onPressed, isNull);
+
+    await unmount(tester);
+  });
+
+  testWidgets('encaisse par Orange Money avec demande au client', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Charger la carte de démonstration'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eru'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Encaisser'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Orange Money'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mobile Money · 3 500 FCFA'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('momo-phone')), '699123456');
+    await tester.tap(find.text('Envoyer la demande'));
+    // Pas de pumpAndSettle : l'indicateur d'attente tourne sans fin et la
+    // caisse consulte l'opérateur toutes les 5 s.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('En attente de validation par le client'), findsOneWidget);
+
+    await tester.tap(find.text('Vérifier le paiement'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('C1-0001 payé par Orange Money'),
+      findsOneWidget,
+    );
+    expect(find.text('Aucun ticket ouvert'), findsOneWidget);
+
+    await unmount(tester);
+  });
+
+  testWidgets('encaisse MTN MoMo hors ligne avec la référence du SMS', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Charger la carte de démonstration'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eru'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Encaisser'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('MTN MoMo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pas d’Internet ? Saisir la référence du SMS'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('momo-reference')),
+      'mp240101.1234.a1',
+    );
+    await tester.tap(find.text('Valider avec la référence'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('référence à vérifier'), findsOneWidget);
+    expect(find.text('1 paiement(s) Mobile Money à vérifier'), findsOneWidget);
+
+    await tester.tap(find.text('Vérifier'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 paiement(s) Mobile Money à vérifier'), findsNothing);
 
     await unmount(tester);
   });
