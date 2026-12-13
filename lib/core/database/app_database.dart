@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:gestia/core/database/app_database.steps.dart';
 import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/features/customers/data/customer_tables.dart';
 import 'package:gestia/features/inventory/data/inventory_tables.dart';
@@ -41,7 +42,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 1;
+  static const latestSchemaVersion = 2;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -74,10 +75,22 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
-  /// Étapes de migration, une par version. Dès la v2, remplacer par
-  /// `m.runMigrationSteps(...)` généré par `drift_dev make-migrations`.
+  /// Étapes de migration, une par version (générées par
+  /// `drift_dev make-migrations`, voir `app_database.steps.dart`).
   Future<void> _upgrade(Migrator m, int from, int to) async {
-    throw UnsupportedError('Aucune migration définie de v$from vers v$to');
+    await m.runMigrationSteps(
+      from: from,
+      to: to,
+      steps: migrationSteps(
+        // v2 : horodatage d'envoi en cuisine des lignes de commande.
+        from1To2: (m, schema) async {
+          await m.addColumn(
+            schema.orderLines,
+            schema.orderLines.sentToKitchenAt,
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _createIndexes() async {

@@ -36,6 +36,11 @@ class OrderLines extends Table with SyncColumns {
   TextColumn get kitchenStatus => textEnum<KitchenStatus>().withDefault(
     Constant(KitchenStatus.pending.name),
   )();
+
+  /// Moment de l'envoi en cuisine ; `null` tant que la ligne est un
+  /// brouillon modifiable. Une ligne envoyée ne peut plus être réduite ni
+  /// supprimée depuis la caisse (traçabilité, lutte contre la fraude).
+  DateTimeColumn get sentToKitchenAt => dateTime().nullable()();
 }
 
 @DataClassName('PaymentRow')

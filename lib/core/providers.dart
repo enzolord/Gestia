@@ -35,3 +35,8 @@ final deviceIdentityProvider = Provider<DeviceIdentity>(
 final deviceIdProvider = FutureProvider<String>(
   (ref) => ref.watch(deviceIdentityProvider).deviceId(),
 );
+
+/// Modifications locales pas encore synchronisées (indicateur hors ligne).
+final pendingSyncCountProvider = StreamProvider<int>(
+  (ref) => ref.watch(outboxRecorderProvider).watchPendingCount(),
+);

@@ -1,0 +1,353 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gestia/core/ui/money.dart';
+import 'package:gestia/features/pos/domain/order_enums.dart';
+import 'package:gestia/features/pos/domain/pos_order.dart';
+import 'package:gestia/features/pos/presentation/pos_actions.dart';
+import 'package:gestia/features/pos/presentation/pos_providers.dart';
+import 'package:gestia/features/pos/presentation/widgets/cash_payment_dialog.dart';
+import 'package:gestia/features/pos/presentation/widgets/new_order_dialog.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Ticket en cours : lignes, quantités, total, envoi en cuisine et
+/// encaissement.
+class TicketPanel extends ConsumerWidget {
+  const TicketPanel({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final order = ref.watch(currentOrderProvider);
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Header(order.value),
+          const Divider(height: 1),
+          Expanded(
+            child: order.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => Center(child: Text('Erreur : $error')),
+              data: (order) => order == null || order.isEmpty
+                  ? const _EmptyTicket()
+                  : _Lines(order),
+            ),
+          ),
+          if (order.value case final current?) ...[
+            const Divider(height: 1),
+            _Footer(current),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Header extends ConsumerWidget {
+  const _Header(this.order);
+
+  final PosOrder? order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final active = ref.watch(activeOrdersProvider).value ?? const [];
+    final order = this.order;
+    final subtitle = order == null
+        ? 'Aucun ticket ouvert'
+        : [orderTypeLabel(order.type), ?order.tableLabel].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  order == null ? 'Ticket' : 'Ticket n° ${order.ticketNumber}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Tickets en cours',
+            onPressed: active.isEmpty
+                ? null
+                : () => showModalBottomSheet<void>(
+                    context: context,
+                    builder: (_) => const _ActiveOrdersSheet(),
+                  ),
+            icon: Badge.count(
+              count: active.length,
+              isLabelVisible: active.isNotEmpty,
+              child: const Icon(Icons.receipt_long),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Nouveau ticket',
+            onPressed: () => _newOrder(context, ref),
+            icon: const Icon(Icons.add_circle_outline),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _newOrder(BuildContext context, WidgetRef ref) async {
+    final repository = await ref.read(posRepositoryProvider.future);
+    final tables = await repository.tables();
+    if (!context.mounted) return;
+    final choice = await showDialog<NewOrderChoice>(
+      context: context,
+      builder: (_) => NewOrderDialog(tables: tables),
+    );
+    if (choice == null || !context.mounted) return;
+    final id = await runPosAction(
+      context,
+      ref,
+      (r) => r.openOrder(type: choice.type, tableId: choice.tableId),
+    );
+    if (id != null) ref.read(currentOrderIdProvider.notifier).current = id;
+  }
+}
+
+class _ActiveOrdersSheet extends ConsumerWidget {
+  const _ActiveOrdersSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final orders = ref.watch(activeOrdersProvider).value ?? const [];
+    final current = ref.watch(currentOrderIdProvider);
+    return SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          const ListTile(title: Text('Tickets en cours')),
+          for (final o in orders)
+            ListTile(
+              selected: o.id == current,
+              leading: Icon(
+                o.status == OrderStatus.sentToKitchen
+                    ? Icons.soup_kitchen
+                    : Icons.edit_note,
+              ),
+              title: Text(
+                [
+                  o.ticketNumber,
+                  o.tableLabel ?? orderTypeLabel(o.type),
+                ].join(' · '),
+              ),
+              subtitle: Text('${o.itemCount} article(s)'),
+              trailing: Text(formatXaf(o.totalXaf)),
+              onTap: () {
+                ref.read(currentOrderIdProvider.notifier).current = o.id;
+                Navigator.of(context).pop();
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyTicket extends StatelessWidget {
+  const _EmptyTicket();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(16),
+    child: Text('Touchez un plat pour l’ajouter au ticket.'),
+  );
+}
+
+class _Lines extends ConsumerWidget {
+  const _Lines(this.order);
+
+  final PosOrder order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: order.lines.length,
+      separatorBuilder: (_, _) => const Divider(height: 1),
+      itemBuilder: (context, i) {
+        final line = order.lines[i];
+        final editable = order.isActive && !line.isSent;
+        Future<void> change(int delta) =>
+            runPosAction(context, ref, (r) => r.changeQuantity(line.id, delta));
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      line.name,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      line.isSent
+                          ? '${formatXaf(line.unitPriceXaf)} · envoyé'
+                          : formatXaf(line.unitPriceXaf),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              if (editable)
+                IconButton.outlined(
+                  tooltip: 'Retirer un ${line.name}',
+                  onPressed: () => change(-1),
+                  icon: const Icon(Icons.remove),
+                )
+              else
+                const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Icon(Icons.lock_outline, size: 20),
+                ),
+              SizedBox(
+                width: 32,
+                child: Text(
+                  '${line.quantity}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (editable)
+                IconButton.outlined(
+                  tooltip: 'Ajouter un ${line.name}',
+                  onPressed: () => change(1),
+                  icon: const Icon(Icons.add),
+                ),
+              SizedBox(
+                width: 96,
+                child: Text(
+                  formatXaf(line.subtotalXaf, withCurrency: false),
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Footer extends ConsumerWidget {
+  const _Footer(this.order);
+
+  final PosOrder order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Total',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                formatXaf(order.totalXaf),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          if (order.hasSentLines && !order.hasUnsentLines)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Envoyé en cuisine. Fonctionne aussi sans Internet.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                  ),
+                  onPressed: order.hasUnsentLines
+                      ? () => runPosAction(
+                          context,
+                          ref,
+                          (r) => r.sendToKitchen(order.id),
+                        )
+                      : null,
+                  child: const Text('Envoyer en cuisine'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                  ),
+                  onPressed: order.isEmpty ? null : () => _pay(context, ref),
+                  child: const Text('Encaisser'),
+                ),
+              ),
+            ],
+          ),
+          if (!order.hasSentLines)
+            TextButton(
+              onPressed: () async {
+                await runPosAction(context, ref, (r) => r.cancel(order.id));
+                ref.read(currentOrderIdProvider.notifier).current = null;
+              },
+              child: const Text('Annuler le ticket'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pay(BuildContext context, WidgetRef ref) async {
+    final received = await showDialog<int>(
+      context: context,
+      builder: (_) => CashPaymentDialog(totalXaf: order.totalXaf),
+    );
+    if (received == null || !context.mounted) return;
+    final receipt = await runPosAction(
+      context,
+      ref,
+      (r) => r.payCash(order.id, receivedXaf: received),
+    );
+    if (receipt == null || !context.mounted) return;
+    ref.read(currentOrderIdProvider.notifier).current = null;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Ticket ${receipt.ticketNumber} encaissé · monnaie à rendre : '
+          '${formatXaf(receipt.changeXaf)}',
+        ),
+      ),
+    );
+  }
+}
