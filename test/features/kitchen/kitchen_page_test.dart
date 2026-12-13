@@ -84,11 +84,12 @@ void main() {
 
     expect(find.text('À emporter'), findsOneWidget);
     expect(find.text('n° C1-0001'), findsOneWidget);
-    expect(find.text('Eru'), findsOneWidget);
+    expect(find.text('1 × Eru'), findsOneWidget);
+    expect(find.text('À préparer · 0 min'), findsOneWidget);
     expect(find.text('À préparer (1)'), findsOneWidget);
 
     // Un plat touché passe « En cours ».
-    await tester.tap(find.text('Eru'));
+    await tester.tap(find.text('1 × Eru'));
     await tester.pumpAndSettle();
     expect(find.text('En cours'), findsOneWidget);
 
@@ -96,9 +97,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('En cours (1)'), findsOneWidget);
 
-    await tester.tap(find.text('Tout est prêt'));
+    await tester.tap(find.text('Marquer prêt'));
     await tester.pumpAndSettle();
-    expect(find.text('Prêt (1)'), findsOneWidget);
+    expect(find.text('Prêt à servir (1)'), findsOneWidget);
 
     await tester.tap(find.text('Servi'));
     await tester.pumpAndSettle();
@@ -111,13 +112,13 @@ void main() {
     await tester.runAsync(() => sendOrder(['Eru']));
     await pumpPage(tester);
 
-    await tester.tap(find.text('Prêt (0)'));
+    await tester.tap(find.text('Prêt à servir (0)'));
     await tester.pumpAndSettle();
     expect(find.text('Aucun bon à cette étape.'), findsOneWidget);
 
     await tester.tap(find.text('Tous (1)'));
     await tester.pumpAndSettle();
-    expect(find.text('Eru'), findsOneWidget);
+    expect(find.text('1 × Eru'), findsOneWidget);
 
     await unmount(tester);
   });

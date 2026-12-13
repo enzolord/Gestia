@@ -5,7 +5,9 @@ import 'package:gestia/features/kitchen/presentation/kitchen_actions.dart';
 import 'package:gestia/features/pos/presentation/pos_actions.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Bon de cuisine : en-tête (ticket, table, chrono), plats, action.
+/// Bon de cuisine, d'après la maquette V1 : en-tête coloré selon l'étape
+/// (table, étape, attente), plats en gros caractères, consignes en encadré,
+/// grand bouton d'action. Un bon en retard est entouré de rouge.
 ///
 /// Toucher un plat le fait avancer d'une étape ; un appui long le fait
 /// revenir en arrière en cas d'erreur.
@@ -15,77 +17,113 @@ class KitchenTicketCard extends ConsumerWidget {
   final KitchenTicket ticket;
   final DateTime now;
 
+  static const _border = Color(0xFFE4E2DC);
+  static const _late = Color(0xFFD96A00);
+  static const _critical = Color(0xFFC62828);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final colors = kitchenStatusColors(ticket.status);
     final urgency = ticket.urgencyAt(now);
-    final (headerColor, onHeader) = ticket.isReady
-        ? (Colors.green.shade700, Colors.white)
-        : switch (urgency) {
-            KitchenUrgency.critical => (scheme.error, scheme.onError),
-            KitchenUrgency.late => (Colors.orange.shade800, Colors.white),
-            KitchenUrgency.normal => (
-              scheme.primaryContainer,
-              scheme.onPrimaryContainer,
-            ),
-          };
     final where = ticket.tableLabel ?? orderTypeLabel(ticket.type);
+    final borderColor = switch (urgency) {
+      KitchenUrgency.critical => _critical,
+      KitchenUrgency.late => _late,
+      KitchenUrgency.normal => _border,
+    };
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ColoredBox(
-            color: headerColor,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: onHeader),
-                child: Row(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: borderColor,
+          width: urgency == KitchenUrgency.normal ? 1 : 3,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ColoredBox(
+              color: colors.header,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Expanded(
+                          child: Text(
                             where,
-                            style: text.titleMedium?.copyWith(
-                              color: onHeader,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleLarge?.copyWith(
+                              color: colors.onHeader,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          Text('n° ${ticket.ticketNumber}'),
-                        ],
-                      ),
+                        ),
+                        Text(
+                          'n° ${ticket.ticketNumber}',
+                          style: text.bodySmall?.copyWith(
+                            color: colors.onHeader,
+                          ),
+                        ),
+                      ],
                     ),
-                    Icon(Icons.timer_outlined, size: 18, color: onHeader),
-                    const SizedBox(width: 4),
                     Text(
-                      _formatWait(ticket.waitingAt(now)),
-                      style: text.titleMedium?.copyWith(color: onHeader),
+                      '${kitchenStatusLabel(ticket.status)} · '
+                      '${_formatWait(ticket.waitingAt(now))}',
+                      style: text.titleSmall?.copyWith(
+                        color: colors.onHeader,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
-          for (final line in ticket.lines)
-            _LineTile(line: line, isAddition: ticket.isAddition(line)),
-          const Spacer(),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: FilledButton(
-              onPressed: () => runKitchenAction(
-                context,
-                ref,
-                (r) => r.advanceTicket(ticket.orderId),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                children: [
+                  for (final line in ticket.lines)
+                    _LineTile(line: line, isAddition: ticket.isAddition(line)),
+                ],
               ),
-              child: Text(kitchenTicketAction(ticket.status)),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.button,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(56),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  textStyle: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onPressed: () => runKitchenAction(
+                  context,
+                  ref,
+                  (r) => r.advanceTicket(ticket.orderId),
+                ),
+                child: Text(kitchenTicketAction(ticket.status)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -114,45 +152,57 @@ class _LineTile extends ConsumerWidget {
       onLongPress: () =>
           runKitchenAction(context, ref, (r) => r.revertLine(line.id)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: 36,
-              child: Text(
-                '${line.quantity} ×',
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    line.name,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '${line.quantity} × '),
+                        TextSpan(text: line.name),
+                      ],
+                    ),
                     style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
                       decoration: done ? TextDecoration.lineThrough : null,
                     ),
                   ),
-                  if (note != null)
-                    Text(
-                      note,
-                      style: text.bodyMedium?.copyWith(
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  if (isAddition)
-                    Text(
-                      'Ajout',
-                      style: text.labelSmall?.copyWith(
-                        color: Colors.orange.shade800,
-                      ),
-                    ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 8),
+                _StatusChip(status: line.status),
+              ],
             ),
-            _StatusChip(status: line.status),
+            if (isAddition)
+              Text(
+                'Ajout',
+                style: text.labelSmall?.copyWith(
+                  color: const Color(0xFF8A4100),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            if (note != null)
+              Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF1E0),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  note,
+                  style: text.bodyMedium?.copyWith(
+                    color: const Color(0xFF8A4100),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -167,16 +217,11 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (background, foreground) = switch (status) {
-      KitchenStatus.pending => (
-        scheme.surfaceContainerHighest,
-        scheme.onSurface,
-      ),
-      KitchenStatus.preparing => (Colors.orange.shade100, Colors.brown),
-      KitchenStatus.ready ||
-      KitchenStatus.served => (Colors.green.shade100, Colors.green.shade900),
-    };
+    final colors = kitchenStatusColors(status);
+    // L'en-tête « À préparer » est sombre : en pastille on reste clair.
+    final (background, foreground) = status == KitchenStatus.pending
+        ? (const Color(0xFFEDEBE6), const Color(0xFF1C1F1A))
+        : (colors.header, colors.onHeader);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: background,
