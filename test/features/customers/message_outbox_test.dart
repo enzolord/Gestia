@@ -96,4 +96,38 @@ void main() {
     final rows = await db.select(db.syncOutbox).get();
     expect(rows.where((r) => r.entityTable == 'outbound_messages'), isEmpty);
   });
+
+  test('relance un message en échec, à l’unité ou en bloc', () async {
+    final offline = MockMessagingProvider(online: false);
+    final first = await enqueue();
+    await enqueue();
+    // Deux passages : le premier message est abandonné au 2e essai, le
+    // second l'est à son tour.
+    for (var i = 0; i < 4; i++) {
+      await outbox.dispatch(offline);
+    }
+    expect(await outbox.watchFailedCount().first, 2);
+
+    await outbox.retry(first.id);
+    expect(await outbox.watchFailedCount().first, 1);
+    expect(await outbox.watchPendingCount().first, 1);
+    final online = MockMessagingProvider();
+    expect((await outbox.dispatch(online)).sent, 1);
+
+    expect(await outbox.retryAllFailed(), 1);
+    expect((await outbox.dispatch(online)).sent, 1);
+    expect(await outbox.watchFailedCount().first, 0);
+    expect(online.deliveries, hasLength(2));
+  });
+
+  test('deux envois simultanés n’envoient pas deux fois', () async {
+    await enqueue();
+    final provider = MockMessagingProvider();
+    final reports = await Future.wait([
+      outbox.dispatch(provider),
+      outbox.dispatch(provider),
+    ]);
+    expect(provider.deliveries, hasLength(1));
+    expect(reports.first.sent, 1);
+  });
 }
