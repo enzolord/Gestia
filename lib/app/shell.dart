@@ -16,6 +16,12 @@ enum AppDestination {
     Icons.soup_kitchen,
     Icons.soup_kitchen_outlined,
   ),
+  menu(
+    '/carte',
+    'Carte',
+    Icons.restaurant_menu,
+    Icons.restaurant_menu_outlined,
+  ),
   inventory('/stocks', 'Stocks', Icons.inventory_2, Icons.inventory_2_outlined),
   customers('/clients', 'Clients', Icons.people, Icons.people_outline),
   // Gestia Hôtel
@@ -54,6 +60,7 @@ enum AppDestination {
     GestiaEdition.restaurant => const [
       pos,
       kitchen,
+      menu,
       inventory,
       customers,
       reports,
