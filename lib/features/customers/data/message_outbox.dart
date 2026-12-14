@@ -80,7 +80,19 @@ class MessageOutbox {
   ///
   /// S'arrête au premier échec passager (fournisseur injoignable) : les
   /// messages restants attendent le prochain passage.
-  Future<DispatchReport> dispatch(MessagingProvider provider) async {
+  ///
+  /// Un seul passage à la fois : un appel pendant un envoi en cours attend
+  /// et reçoit le même bilan, sans envoyer deux fois le même message.
+  Future<DispatchReport> dispatch(MessagingProvider provider) {
+    final running = _running;
+    if (running != null) return running;
+    final run = _dispatch(provider).whenComplete(() => _running = null);
+    return _running = run;
+  }
+
+  Future<DispatchReport>? _running;
+
+  Future<DispatchReport> _dispatch(MessagingProvider provider) async {
     final pending =
         await (_db.select(_db.outboundMessages)
               ..where(
@@ -144,15 +156,51 @@ class MessageOutbox {
     return DispatchReport(sent: sent, failed: failed);
   }
 
+  /// Remet en file un message en échec (crédit rechargé, réglages
+  /// corrigés...). Le compteur d'essais repart de zéro.
+  Future<void> retry(String id) async {
+    await (_db.update(_db.outboundMessages)..where(
+          (m) =>
+              m.id.equals(id) &
+              m.status.equals(MessageStatus.failed.name) &
+              m.deletedAt.isNull(),
+        ))
+        .write(
+          OutboundMessagesCompanion(
+            status: const Value(MessageStatus.queued),
+            attempts: const Value(0),
+            updatedAt: Value(_clock.now()),
+          ),
+        );
+  }
+
+  /// Remet en file tous les messages en échec ; renvoie leur nombre.
+  Future<int> retryAllFailed() async {
+    return await (_db.update(_db.outboundMessages)..where(
+          (m) =>
+              m.status.equals(MessageStatus.failed.name) & m.deletedAt.isNull(),
+        ))
+        .write(
+          OutboundMessagesCompanion(
+            status: const Value(MessageStatus.queued),
+            attempts: const Value(0),
+            updatedAt: Value(_clock.now()),
+          ),
+        );
+  }
+
+  /// Nombre de messages en échec définitif.
+  Stream<int> watchFailedCount() => _watchCount(MessageStatus.failed);
+
   /// Nombre de messages en attente d'envoi.
-  Stream<int> watchPendingCount() {
+  Stream<int> watchPendingCount() => _watchCount(MessageStatus.queued);
+
+  Stream<int> _watchCount(MessageStatus status) {
     final t = _db.outboundMessages;
     final count = t.id.count();
     return (_db.selectOnly(t)
           ..addColumns([count])
-          ..where(
-            t.status.equals(MessageStatus.queued.name) & t.deletedAt.isNull(),
-          ))
+          ..where(t.status.equals(status.name) & t.deletedAt.isNull()))
         .map((r) => r.read(count) ?? 0)
         .watchSingle();
   }

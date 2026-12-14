@@ -297,11 +297,32 @@ class _Messages extends ConsumerWidget {
               '${m.purpose == MessagePurpose.marketing ? 'Offre' : 'Info'}'
               '${m.lastError == null ? '' : ' · ${m.lastError}'}',
             ),
-            trailing: Text(switch (m.status) {
-              MessageStatus.queued => 'En attente',
-              MessageStatus.sent => 'Envoyé',
-              MessageStatus.failed => 'Échec',
-            }),
+            trailing: m.status == MessageStatus.failed
+                ? TextButton.icon(
+                    key: Key('retry-message-${m.id}'),
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final report = await retryMessage(ref, m.id);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            report.failed > 0
+                                ? 'Nouvel échec : voir le motif.'
+                                : report.remaining > 0
+                                ? 'En attente du réseau.'
+                                : 'Message renvoyé.',
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Échec · Réessayer'),
+                  )
+                : Text(switch (m.status) {
+                    MessageStatus.queued => 'En attente',
+                    MessageStatus.sent => 'Envoyé',
+                    MessageStatus.failed => 'Échec',
+                  }),
           ),
       ],
     );

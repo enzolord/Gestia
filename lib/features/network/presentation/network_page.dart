@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gestia/features/customers/presentation/messaging_settings_page.dart';
 import 'package:gestia/features/network/network_controller.dart';
 import 'package:gestia/features/payments/presentation/saspay_settings_page.dart';
 import 'package:go_router/go_router.dart';
@@ -150,6 +151,13 @@ class _NetworkPageState extends ConsumerState<NetworkPage> {
                   subtitle: const Text('Démonstration, manuel ou SasPay'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push(SasPaySettingsPage.path),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.sms_outlined),
+                  title: const Text('SMS et WhatsApp clients'),
+                  subtitle: const Text('Démonstration, Orange SMS ou Twilio'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(MessagingSettingsPage.path),
                 ),
               ],
             ),

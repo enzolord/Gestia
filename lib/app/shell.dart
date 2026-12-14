@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/edition.dart';
 import 'package:gestia/core/ui/sync_status_indicator.dart';
+import 'package:gestia/features/customers/presentation/customer_providers.dart';
 import 'package:gestia/features/hotel/presentation/hotel_page.dart';
 import 'package:gestia/features/inventory/presentation/inventory_providers.dart';
 import 'package:go_router/go_router.dart';
@@ -84,6 +85,8 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alerts = ref.watch(restockAlertCountProvider);
+    // Envoi en arrière-plan des SMS / WhatsApp restés en file.
+    ref.watch(messageDispatchRunnerProvider);
     Widget icon(AppDestination d, IconData data) => Badge(
       isLabelVisible: d == AppDestination.inventory && alerts > 0,
       label: Text('$alerts'),

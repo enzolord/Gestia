@@ -2,6 +2,7 @@ import 'package:gestia/app/shell.dart';
 import 'package:gestia/core/edition.dart';
 import 'package:gestia/core/ui/sync_status_indicator.dart';
 import 'package:gestia/features/customers/presentation/customers_page.dart';
+import 'package:gestia/features/customers/presentation/messaging_settings_page.dart';
 import 'package:gestia/features/hotel/presentation/hotel_page.dart';
 import 'package:gestia/features/housekeeping/presentation/housekeeping_tab.dart';
 import 'package:gestia/features/inventory/presentation/inventory_page.dart';
@@ -52,6 +53,10 @@ GoRouter buildRouter([GestiaEdition edition = GestiaEdition.restaurant]) {
       GoRoute(
         path: SasPaySettingsPage.path,
         builder: (_, _) => const SasPaySettingsPage(),
+      ),
+      GoRoute(
+        path: MessagingSettingsPage.path,
+        builder: (_, _) => const MessagingSettingsPage(),
       ),
     ],
   );
