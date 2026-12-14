@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gestia/app/app.dart';
 import 'package:gestia/core/database/app_database.dart';
+import 'package:gestia/core/edition.dart';
 import 'package:gestia/core/providers.dart';
 import 'package:gestia/features/customers/domain/customer.dart';
 import 'package:gestia/features/customers/presentation/customer_providers.dart';
@@ -20,9 +21,13 @@ void main() {
   // événements asynchrones.
   tearDown(() => db.close());
 
-  Widget app({List<Customer> customers = const []}) {
+  Widget app({
+    List<Customer> customers = const [],
+    GestiaEdition edition = GestiaEdition.restaurant,
+  }) {
     return ProviderScope(
       overrides: [
+        editionProvider.overrideWithValue(edition),
         databaseProvider.overrideWithValue(db),
         customerSearchProvider.overrideWith(
           (ref, query) => Stream.value(customers),
@@ -74,6 +79,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Aucun client pour le moment.'), findsOneWidget);
+
+    await unmount(tester);
+  });
+
+  testWidgets('le restaurant ne contient aucun module hôtel', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hôtel'), findsNothing);
+    expect(find.text('Planning'), findsNothing);
+    expect(find.text('Réservations'), findsNothing);
+
+    await unmount(tester);
+  });
+
+  testWidgets('Gestia Hôtel est une application à part', (tester) async {
+    await tester.pumpWidget(app(edition: GestiaEdition.hotel));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Planning'), findsWidgets);
+    expect(find.text('Ménage'), findsOneWidget);
+    expect(find.text('Caisse'), findsNothing);
+    expect(find.text('Cuisine'), findsNothing);
 
     await unmount(tester);
   });

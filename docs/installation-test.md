@@ -4,12 +4,12 @@ Les fichiers sont publiés dans les [Releases GitHub](https://github.com/enzolor
 
 | Appareil | Rôle conseillé | Fichier |
 |---|---|---|
-| Ordinateur Windows | Caisse principale (serveur) | `Gestia-windows.zip` |
-| Ordinateur Mac | Caisse principale (serveur) | `Gestia-macos.zip` |
-| Ordinateur Linux | Caisse principale (serveur) | `Gestia-linux.tar.gz` |
-| Android | Serveur en salle | `Gestia-android.apk` |
-| iPhone | Écran cuisine, puis patron | `Gestia-ios-non-signee.ipa` |
-| Navigateur | Démonstration seule (pas de synchro) | `Gestia-web.zip` |
+| Ordinateur Windows | Caisse principale (serveur) | `Gestia-Restaurant-windows.zip` |
+| Ordinateur Mac | Caisse principale (serveur) | `Gestia-Restaurant-macos.zip` |
+| Ordinateur Linux | Caisse principale (serveur) | `Gestia-Restaurant-linux.tar.gz` |
+| Android | Serveur en salle | `Gestia-Restaurant-android.apk` |
+| iPhone | Écran cuisine, puis patron | `Gestia-Restaurant-ios-non-signee.ipa` |
+| Navigateur | Démonstration seule (pas de synchro) | `Gestia-Restaurant-web.zip` |
 
 Les trois appareils doivent être sur le **même Wi-Fi** (internet non nécessaire ; un partage de connexion suffit) et utiliser le **même code réseau**.
 
@@ -23,17 +23,17 @@ Dans Gestia, ouvrez « Réseau local » depuis la pastille d'état, choisissez l
 
 ## Android (serveur en salle)
 
-Téléchargez `Gestia-android.apk` sur le téléphone, ouvrez-le et autorisez l'installation depuis cette source quand Android le demande. Dans « Réseau local », choisissez **appareil connecté** et saisissez le même code réseau. La caisse est trouvée automatiquement ; sinon, saisissez son adresse IP.
+Téléchargez `Gestia-Restaurant-android.apk` sur le téléphone, ouvrez-le et autorisez l'installation depuis cette source quand Android le demande. Dans « Réseau local », choisissez **appareil connecté** et saisissez le même code réseau. La caisse est trouvée automatiquement ; sinon, saisissez son adresse IP.
 
 ## iPhone (cuisine, patron)
 
 Apple n'autorise pas l'installation directe d'une app non signée. Deux possibilités :
 
-1. **Pour tester tout de suite, gratuitement** : avec [Sideloadly](https://sideloadly.io) sur l'ordinateur (Windows avec iTunes installé, ou Mac), branchez l'iPhone en USB, glissez `Gestia-ios-non-signee.ipa` et connectez-vous avec votre identifiant Apple. Sur l'iPhone : Réglages, Général, VPN et gestion de l'appareil, faites confiance à votre identifiant ; puis activez le **mode développeur** (Réglages, Confidentialité et sécurité). L'app reste valable **7 jours**, ensuite il faut la réinstaller.
+1. **Pour tester tout de suite, gratuitement** : avec [Sideloadly](https://sideloadly.io) sur l'ordinateur (Windows avec iTunes installé, ou Mac), branchez l'iPhone en USB, glissez `Gestia-Restaurant-ios-non-signee.ipa` et connectez-vous avec votre identifiant Apple. Sur l'iPhone : Réglages, Général, VPN et gestion de l'appareil, faites confiance à votre identifiant ; puis activez le **mode développeur** (Réglages, Confidentialité et sécurité). L'app reste valable **7 jours**, ensuite il faut la réinstaller.
 2. **Pour une vraie diffusion** : un compte Apple Developer (99 USD par an) permet de signer l'app et de la distribuer par TestFlight. Il faut alors fournir à la CI un certificat et un profil de provisionnement (secrets GitHub, jamais dans une discussion).
 
 Au premier lancement, acceptez l'accès au **réseau local**. La découverte automatique est limitée sur iPhone : saisissez l'**adresse IP de la caisse** dans « Réseau local ».
 
 ## Version web
 
-`Gestia-web.zip` s'ouvre dans un navigateur (à servir en HTTP, par exemple `python3 -m http.server` dans le dossier décompressé). Elle garde ses données dans le navigateur mais **ne se synchronise pas** avec la caisse : le réseau local n'est pas encore disponible dans la version web. Elle sert uniquement à une démonstration.
+`Gestia-Restaurant-web.zip` s'ouvre dans un navigateur (à servir en HTTP, par exemple `python3 -m http.server` dans le dossier décompressé). Elle garde ses données dans le navigateur mais **ne se synchronise pas** avec la caisse : le réseau local n'est pas encore disponible dans la version web. Elle sert uniquement à une démonstration.

@@ -11,6 +11,7 @@ import 'package:gestia/features/hotel/presentation/hotel_providers.dart';
 import 'package:gestia/features/hotel/presentation/widgets/folio_sheet.dart';
 import 'package:gestia/features/invoicing/presentation/invoicing_providers.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -39,6 +40,7 @@ void main() {
   Widget page({
     List<Room> rooms = const [],
     List<Reservation> list = const [],
+    String at = '/',
   }) => ProviderScope(
     overrides: [
       clockProvider.overrideWithValue(
@@ -51,7 +53,25 @@ void main() {
         (ref, _) => Stream.value(const []),
       ),
     ],
-    child: const MaterialApp(home: Scaffold(body: HotelPage())),
+    child: MaterialApp.router(
+      routerConfig: GoRouter(
+        initialLocation: at,
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: PlanningTab()),
+          ),
+          GoRoute(
+            path: '/reservations',
+            builder: (_, _) => const Scaffold(body: ReservationsTab()),
+          ),
+          GoRoute(
+            path: HotelRoomsPage.path,
+            builder: (_, _) => const Scaffold(body: HotelRoomsPage()),
+          ),
+        ],
+      ),
+    ),
   );
 
   testWidgets('sans chambre : invite à configurer le parc', (tester) async {
@@ -81,9 +101,9 @@ void main() {
   });
 
   testWidgets('liste des réservations avec reste à payer', (tester) async {
-    await tester.pumpWidget(page(rooms: const [room], list: [awa]));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Réservations').first);
+    await tester.pumpWidget(
+      page(rooms: const [room], list: [awa], at: '/reservations'),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Reste 20 000 FCFA'), findsOneWidget);
     expect(find.textContaining('13 déc. → 15 déc. (2 nuits)'), findsOneWidget);

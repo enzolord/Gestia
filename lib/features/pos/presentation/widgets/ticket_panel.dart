@@ -6,8 +6,6 @@ import 'package:gestia/features/customers/domain/customer.dart';
 import 'package:gestia/features/customers/presentation/customer_providers.dart';
 import 'package:gestia/features/customers/presentation/widgets/customer_picker_dialog.dart';
 import 'package:gestia/features/customers/presentation/widgets/loyalty_redeem_dialog.dart';
-import 'package:gestia/features/hotel/domain/hotel.dart';
-import 'package:gestia/features/hotel/presentation/widgets/room_charge_dialog.dart';
 import 'package:gestia/features/payments/domain/mobile_money.dart';
 import 'package:gestia/features/payments/presentation/widgets/mobile_money_attention_banner.dart';
 import 'package:gestia/features/payments/presentation/widgets/mobile_money_payment_dialog.dart';
@@ -404,32 +402,14 @@ class _Footer extends ConsumerWidget {
       case PaymentMethod.card || PaymentMethod.loyalty:
         // Carte : pas encore proposée. Points : proposés avec les espèces.
         return;
+      case PaymentMethod.roomCharge:
+        // Réservé à Gestia Hôtel, application séparée du restaurant.
+        return;
       case PaymentMethod.orangeMoney:
         await _payMobileMoney(context, ref, MobileMoneyOperator.orangeMoney);
       case PaymentMethod.mtnMobileMoney:
         await _payMobileMoney(context, ref, MobileMoneyOperator.mtnMomo);
-      case PaymentMethod.roomCharge:
-        await _chargeToRoom(context, ref);
     }
-  }
-
-  /// Gestia Hôtel : le ticket va sur la note d'un client en séjour.
-  Future<void> _chargeToRoom(BuildContext context, WidgetRef ref) async {
-    final stay = await showDialog<Reservation>(
-      context: context,
-      builder: (_) =>
-          RoomChargeDialog(orderId: order.id, totalXaf: order.totalXaf),
-    );
-    if (stay == null || !context.mounted) return;
-    ref.read(currentOrderIdProvider.notifier).current = null;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Ticket ${order.ticketNumber} mis sur la chambre '
-          '${stay.roomNumber} (${stay.guestName})',
-        ),
-      ),
-    );
   }
 
   Future<void> _payCash(BuildContext context, WidgetRef ref) async {

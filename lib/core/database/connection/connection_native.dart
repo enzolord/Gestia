@@ -11,12 +11,14 @@ import 'package:path_provider/path_provider.dart';
 ///
 /// Sauvegarde le fichier avant une éventuelle migration, puis l'ouvre dans
 /// un isolate dédié pour ne jamais bloquer l'interface de caisse.
-QueryExecutor openGestiaConnection() {
+QueryExecutor openGestiaConnection({String name = 'gestia'}) {
   return LazyDatabase(() async {
     final dir = await getApplicationSupportDirectory();
-    final file = File(p.join(dir.path, 'gestia.sqlite'));
+    final file = File(p.join(dir.path, '$name.sqlite'));
     DatabaseBackupService(
-      backupDirectory: Directory(p.join(dir.path, 'backups')),
+      backupDirectory: Directory(
+        p.join(dir.path, name == 'gestia' ? 'backups' : 'backups_$name'),
+      ),
     ).backupIfMigrationPending(file, AppDatabase.latestSchemaVersion);
     return NativeDatabase.createInBackground(
       file,

@@ -13,7 +13,6 @@ class PaymentMethodDialog extends StatelessWidget {
     (PaymentMethod.cash, 'Espèces', Icons.payments_outlined),
     (PaymentMethod.orangeMoney, 'Orange Money', Icons.phone_android),
     (PaymentMethod.mtnMobileMoney, 'MTN MoMo', Icons.phone_iphone),
-    (PaymentMethod.roomCharge, 'Sur la chambre', Icons.hotel_outlined),
   ];
 
   @override

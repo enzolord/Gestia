@@ -96,6 +96,7 @@ flutter:
 
   assets:
     - assets/branding/logo.png
+    - assets/branding/hotel/logo.png
 
   # Police Inter (SIL Open Font License, voir assets/fonts/inter/LICENSE.txt),
   # embarquée pour un rendu identique hors ligne sur toutes les plateformes.
