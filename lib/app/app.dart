@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/router.dart';
 import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/edition.dart';
+import 'package:gestia/features/staff/presentation/staff_gate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +31,7 @@ class _GestiaAppState extends ConsumerState<GestiaApp> {
       theme: GestiaTheme.light(),
       darkTheme: GestiaTheme.dark(),
       routerConfig: _router,
+      builder: (context, child) => StaffGate(child: child ?? const SizedBox()),
     );
   }
 }

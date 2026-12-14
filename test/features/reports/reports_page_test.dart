@@ -12,10 +12,12 @@ import 'package:gestia/features/pos/data/drift_pos_repository.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/staff_session.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
   late AppDatabase db;
+  late StaffMemberRow owner;
   const deviceId = 'device-1';
 
   setUp(() => db = createTestDatabase());
@@ -25,6 +27,7 @@ void main() {
   Future<int> seed() async {
     const ids = UuidV7Generator();
     const clock = SystemClock();
+    owner = await createTestOwner(db, deviceId: deviceId);
     await DemoMenuSeeder(
       db: db,
       ids: ids,
@@ -76,6 +79,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await signInWithPin(tester, owner);
     await tester.tap(find.text('Rapports').first);
     await tester.pumpAndSettle();
   }
@@ -157,9 +161,6 @@ void main() {
     await tester.tap(find.byKey(const Key('credit-note')));
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byKey(const Key('owner-name')), 'Mme Ngo');
-    await tester.tap(find.byKey(const Key('owner-create')));
-    await tester.pumpAndSettle();
     expect(find.text('Mme Ngo (Propriétaire)'), findsOneWidget);
     await tester.tap(find.byKey(const Key('credit-add-0')));
     await tester.enterText(
@@ -190,10 +191,7 @@ void main() {
     await tester.tap(find.byKey(const Key('z-close')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('responsible')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Caisse (Caissier)').last);
-    await tester.pumpAndSettle();
+    expect(find.text('Mme Ngo (Propriétaire)'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('z-counted')), '$total');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('z-confirm')));

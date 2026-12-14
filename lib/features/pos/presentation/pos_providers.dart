@@ -4,6 +4,7 @@ import 'package:gestia/features/menu/data/demo_menu_seeder.dart';
 import 'package:gestia/features/pos/data/drift_pos_repository.dart';
 import 'package:gestia/features/pos/domain/pos_order.dart';
 import 'package:gestia/features/pos/domain/pos_repository.dart';
+import 'package:gestia/features/staff/presentation/staff_session.dart';
 
 final posRepositoryProvider = FutureProvider<PosRepository>((ref) async {
   return DriftPosRepository(
@@ -11,6 +12,7 @@ final posRepositoryProvider = FutureProvider<PosRepository>((ref) async {
     ids: ref.watch(idGeneratorProvider),
     clock: ref.watch(clockProvider),
     deviceId: await ref.watch(deviceIdProvider.future),
+    signedInStaffId: () => ref.read(currentStaffProvider)?.id,
   );
 });
 

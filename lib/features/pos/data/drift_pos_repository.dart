@@ -19,6 +19,7 @@ class DriftPosRepository implements PosRepository {
     required this._ids,
     required this._clock,
     required this._deviceId,
+    this._signedInStaffId,
   });
 
   /// Réglages locaux de la numérotation des tickets.
@@ -30,6 +31,9 @@ class DriftPosRepository implements PosRepository {
   final IdGenerator _ids;
   final Clock _clock;
   final String _deviceId;
+
+  /// Membre connecté par code PIN, auteur des nouveaux tickets.
+  final String? Function()? _signedInStaffId;
 
   OutboxRecorder get _outbox => OutboxRecorder(_db, _clock);
 
@@ -460,12 +464,13 @@ class DriftPosRepository implements PosRepository {
     _db.localSettings,
   )..where((s) => s.key.equals(key))).getSingleOrNull())?.value;
 
-  /// Membre du personnel rattaché aux tickets.
-  ///
-  /// En attendant la connexion par code PIN (module Personnel), la caisse
-  /// utilise le premier caissier actif, ou crée un compte « Caisse » sans
-  /// PIN (`pinHash` = `!`, qui ne correspond à aucun hachage).
+  /// Membre du personnel rattaché aux tickets : le membre connecté par code
+  /// PIN. Sans session (tests, outils), le premier caissier actif, ou un
+  /// compte « Caisse » sans PIN (`pinHash` = `!`, qui ne correspond à aucun
+  /// hachage).
   Future<String> _currentStaffId(DateTime now) async {
+    final signedIn = _signedInStaffId?.call();
+    if (signedIn != null) return signedIn;
     final existing =
         await (_db.select(_db.staffMembers)
               ..where(

@@ -35,6 +35,39 @@ abstract final class StaffPermissions {
     StaffRole.housekeeper,
     StaffRole.manager,
   };
+
+  /// Gestion du personnel (comptes, rôles, codes PIN) : responsables.
+  static const Set<StaffRole> manageStaff = {
+    StaffRole.owner,
+    StaffRole.manager,
+  };
+
+  /// Réglages de l'appareil (préfixe des tickets, verrouillage) :
+  /// responsables.
+  static const Set<StaffRole> settings = {StaffRole.owner, StaffRole.manager};
+
+  /// Rôles qu'un membre de rôle [actor] peut créer ou modifier. Le
+  /// propriétaire gère tout le monde ; le gérant gère les équipes, mais ni
+  /// les gérants ni le propriétaire.
+  static Set<StaffRole> manageableBy(StaffRole actor) => switch (actor) {
+    StaffRole.owner => StaffRole.values.toSet(),
+    StaffRole.manager => {
+      StaffRole.cashier,
+      StaffRole.waiter,
+      StaffRole.cook,
+      StaffRole.housekeeper,
+    },
+    _ => const {},
+  };
+
+  /// Récapitulatif des droits affiché dans l'écran Personnel.
+  static const List<(String, Set<StaffRole>)> overview = [
+    ('Gérer le personnel et les codes PIN', manageStaff),
+    ("Réglages de l'appareil", settings),
+    ('Avoirs et remboursements', creditNote),
+    ('Clôture Z', zReport),
+    ('Chambre hors service', roomOutOfService),
+  ];
 }
 
 /// Libellés des rôles.
@@ -46,5 +79,16 @@ extension StaffRoleLabel on StaffRole {
     StaffRole.waiter => 'Serveur',
     StaffRole.cook => 'Cuisinier',
     StaffRole.housekeeper => 'Ménage',
+  };
+
+  /// Ce que fait le rôle, en une phrase.
+  String get description => switch (this) {
+    StaffRole.owner => 'Tous les droits, y compris sur les gérants.',
+    StaffRole.manager =>
+      'Supervise : personnel, avoirs, clôtures, stocks et réglages.',
+    StaffRole.cashier => 'Encaisse, clôture la caisse et suit les clients.',
+    StaffRole.waiter => 'Prend les commandes et suit la cuisine.',
+    StaffRole.cook => 'Écran cuisine et stocks.',
+    StaffRole.housekeeper => 'Tâches de ménage des chambres.',
   };
 }

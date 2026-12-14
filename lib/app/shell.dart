@@ -1,9 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/edition.dart';
 import 'package:gestia/core/ui/sync_status_indicator.dart';
 import 'package:gestia/features/hotel/presentation/hotel_page.dart';
 import 'package:gestia/features/inventory/presentation/inventory_providers.dart';
+import 'package:gestia/features/settings/presentation/settings_page.dart';
+import 'package:gestia/features/staff/domain/staff_authorization.dart';
+import 'package:gestia/features/staff/domain/staff_role.dart';
+import 'package:gestia/features/staff/presentation/staff_lock_screen.dart';
+import 'package:gestia/features/staff/presentation/staff_page.dart';
+import 'package:gestia/features/staff/presentation/staff_session.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,6 +56,32 @@ enum AppDestination {
   final IconData icon;
   final IconData outlinedIcon;
 
+  /// Rôles qui voient ce module.
+  Set<StaffRole> get roles => switch (this) {
+    pos || customers => const {
+      StaffRole.owner,
+      StaffRole.manager,
+      StaffRole.cashier,
+      StaffRole.waiter,
+    },
+    kitchen => const {
+      StaffRole.owner,
+      StaffRole.manager,
+      StaffRole.cook,
+      StaffRole.waiter,
+    },
+    inventory => const {StaffRole.owner, StaffRole.manager, StaffRole.cook},
+    planning ||
+    reservations ||
+    rooms => const {StaffRole.owner, StaffRole.manager, StaffRole.cashier},
+    housekeeping => const {
+      StaffRole.owner,
+      StaffRole.manager,
+      StaffRole.housekeeper,
+    },
+    reports => const {StaffRole.owner, StaffRole.manager, StaffRole.cashier},
+  };
+
   /// Modules de chaque produit : le restaurant et l'hôtel ne se mélangent
   /// pas.
   static List<AppDestination> of(GestiaEdition edition) => switch (edition) {
@@ -89,17 +123,38 @@ class AppShell extends ConsumerWidget {
       label: Text('$alerts'),
       child: Icon(data),
     );
-    final destinations = AppDestination.of(edition);
+    final all = AppDestination.of(edition);
+    final staff = ref.watch(currentStaffProvider);
+    // Modules visibles pour le rôle connecté ; leurs index dans le shell.
+    final visible = [
+      for (var i = 0; i < all.length; i++)
+        if (staff == null || all[i].roles.contains(staff.role)) i,
+    ];
+    if (visible.isEmpty) visible.add(0);
+    if (!visible.contains(shell.currentIndex)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) shell.goBranch(visible.first);
+      });
+    }
+    final destinations = [for (final i in visible) all[i]];
+    final selected = visible.indexOf(shell.currentIndex).clamp(0, 1 << 20);
+    void go(int index) => _go(visible[index]);
     final wide = MediaQuery.sizeOf(context).width >= _wideBreakpoint;
     final title = _Title(
-      label: destinations[shell.currentIndex].label,
+      label: all[shell.currentIndex].label,
       edition: edition,
       showBrand: wide,
     );
     final actions = [
-      Padding(
-        padding: const EdgeInsets.only(right: 12),
-        child: Center(child: SyncStatusIndicator(compact: !wide)),
+      Flexible(
+        child: Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Center(child: SyncStatusIndicator(compact: !wide)),
+        ),
+      ),
+      const Padding(
+        padding: EdgeInsets.only(right: 8),
+        child: StaffAccountButton(),
       ),
     ];
     if (wide) {
@@ -108,8 +163,8 @@ class AppShell extends ConsumerWidget {
         body: Row(
           children: [
             NavigationRail(
-              selectedIndex: shell.currentIndex,
-              onDestinationSelected: _go,
+              selectedIndex: selected,
+              onDestinationSelected: go,
               labelType: NavigationRailLabelType.all,
               minWidth: 88,
               groupAlignment: -0.9,
@@ -133,8 +188,8 @@ class AppShell extends ConsumerWidget {
       appBar: AppBar(title: title, actions: actions),
       body: shell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: _go,
+        selectedIndex: selected,
+        onDestinationSelected: go,
         destinations: [
           for (final d in destinations)
             NavigationDestination(
@@ -208,6 +263,70 @@ class GestiaLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     return ExcludeSemantics(
       child: Image.asset(asset, width: size, height: size),
+    );
+  }
+}
+
+/// Membre connecté et ses raccourcis : Personnel, Paramètres, changer
+/// d'utilisateur.
+class StaffAccountButton extends ConsumerWidget {
+  const StaffAccountButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final staff = ref.watch(currentStaffProvider);
+    if (staff == null) return const SizedBox.shrink();
+    return PopupMenuButton<String>(
+      key: const Key('account-menu'),
+      tooltip: '${staff.displayName} (${staff.role.label})',
+      onSelected: (value) {
+        switch (value) {
+          case 'lock':
+            ref.read(currentStaffProvider.notifier).signOut();
+          default:
+            unawaited(context.push(value));
+        }
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          enabled: false,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(staff.displayName),
+            subtitle: Text(staff.role.label),
+          ),
+        ),
+        const PopupMenuDivider(),
+        if (staff.can(StaffPermissions.manageStaff))
+          const PopupMenuItem(
+            key: Key('menu-staff'),
+            value: StaffPage.path,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.badge_outlined),
+              title: Text('Personnel'),
+            ),
+          ),
+        const PopupMenuItem(
+          key: Key('menu-settings'),
+          value: SettingsPage.path,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.settings_outlined),
+            title: Text('Paramètres'),
+          ),
+        ),
+        const PopupMenuItem(
+          key: Key('menu-lock'),
+          value: 'lock',
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.lock_outline),
+            title: Text('Changer d’utilisateur'),
+          ),
+        ),
+      ],
+      child: CircleAvatar(radius: 18, child: Text(initials(staff.displayName))),
     );
   }
 }

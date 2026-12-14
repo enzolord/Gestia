@@ -20,3 +20,17 @@ final creditNoteStaffProvider = StreamProvider<List<StaffMemberRow>>((
   final staff = await ref.watch(staffDirectoryProvider.future);
   yield* staff.watchWithRoles(StaffPermissions.creditNote);
 });
+
+/// Tout le personnel (écran Personnel), comptes désactivés compris.
+final allStaffProvider = StreamProvider<List<StaffMemberRow>>((ref) async* {
+  final staff = await ref.watch(staffDirectoryProvider.future);
+  yield* staff.watchAll();
+});
+
+/// Comptes qui peuvent se connecter sur l'écran de verrouillage.
+final signInAccountsProvider = StreamProvider<List<StaffMemberRow>>((
+  ref,
+) async* {
+  final staff = await ref.watch(staffDirectoryProvider.future);
+  yield* staff.watchSignInAccounts();
+});
