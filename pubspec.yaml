@@ -94,6 +94,9 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
+  assets:
+    - assets/branding/logo.png
+
   # Police Inter (SIL Open Font License, voir assets/fonts/inter/LICENSE.txt),
   # embarquée pour un rendu identique hors ligne sur toutes les plateformes.
   fonts:

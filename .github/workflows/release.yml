@@ -71,6 +71,11 @@ jobs:
           flutter create --platforms=ios --org cm.gestia --project-name gestia .
           # Accès au réseau local (synchro avec la caisse).
           /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Gestia se connecte à la caisse du restaurant sur le réseau local.'" ios/Runner/Info.plist
+          # Icône Gestia (une image 1024 plein cadre, voir tool/generate_icons.sh).
+          dir=ios/Runner/Assets.xcassets/AppIcon.appiconset
+          rm -f "$dir"/*.png
+          cp assets/branding/logo-square-1024.png "$dir/Icon-1024.png"
+          echo '{"images":[{"filename":"Icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$dir/Contents.json"
       - run: flutter pub get
       - run: dart run build_runner build
       - run: mkdir -p dist

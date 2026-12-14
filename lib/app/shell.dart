@@ -147,26 +147,8 @@ class GestiaLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = GestiaPalette.of(context);
     return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: p.brand,
-          borderRadius: BorderRadius.circular(size * 0.3),
-        ),
-        child: Text(
-          'G',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onPrimary,
-            fontSize: size * 0.56,
-            fontWeight: FontWeight.w700,
-            height: 1,
-          ),
-        ),
-      ),
+      child: Image.asset('assets/branding/logo.png', width: size, height: size),
     );
   }
 }
