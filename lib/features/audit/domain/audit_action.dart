@@ -33,6 +33,13 @@ enum AuditAction {
   /// Chambre remise en service (numéro, durée hors service).
   roomBackInService('Chambre remise en service'),
 
+  /// Prix d'un article, d'une variante ou d'une option de la carte modifié
+  /// (ancien et nouveau prix).
+  menuPriceChanged('Prix de la carte modifié'),
+
+  /// Article retiré de la carte (nom, prix, catégorie).
+  menuItemRemoved('Article retiré de la carte'),
+
   /// Membre du personnel ajouté (nom, rôle, PIN défini ou non).
   staffCreated('Membre du personnel ajouté'),
 

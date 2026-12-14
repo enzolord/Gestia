@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/theme.dart';
 import 'package:gestia/core/edition.dart';
 import 'package:gestia/core/ui/sync_status_indicator.dart';
+import 'package:gestia/features/customers/presentation/customer_providers.dart';
 import 'package:gestia/features/hotel/presentation/hotel_page.dart';
 import 'package:gestia/features/inventory/presentation/inventory_providers.dart';
 import 'package:gestia/features/settings/presentation/settings_page.dart';
@@ -23,6 +24,12 @@ enum AppDestination {
     'Cuisine',
     Icons.soup_kitchen,
     Icons.soup_kitchen_outlined,
+  ),
+  menu(
+    '/carte',
+    'Carte',
+    Icons.restaurant_menu,
+    Icons.restaurant_menu_outlined,
   ),
   inventory('/stocks', 'Stocks', Icons.inventory_2, Icons.inventory_2_outlined),
   customers('/clients', 'Clients', Icons.people, Icons.people_outline),
@@ -71,6 +78,14 @@ enum AppDestination {
       StaffRole.waiter,
     },
     inventory => const {StaffRole.owner, StaffRole.manager, StaffRole.cook},
+    // Caisse et cuisine y signalent une rupture ; le reste est réservé aux
+    // responsables (contrôlé par la carte elle-même).
+    menu => const {
+      StaffRole.owner,
+      StaffRole.manager,
+      StaffRole.cashier,
+      StaffRole.cook,
+    },
     planning ||
     reservations ||
     rooms => const {StaffRole.owner, StaffRole.manager, StaffRole.cashier},
@@ -88,6 +103,7 @@ enum AppDestination {
     GestiaEdition.restaurant => const [
       pos,
       kitchen,
+      menu,
       inventory,
       customers,
       reports,
@@ -118,6 +134,8 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alerts = ref.watch(restockAlertCountProvider);
+    // Envoi en arrière-plan des SMS / WhatsApp restés en file.
+    ref.watch(messageDispatchRunnerProvider);
     Widget icon(AppDestination d, IconData data) => Badge(
       isLabelVisible: d == AppDestination.inventory && alerts > 0,
       label: Text('$alerts'),

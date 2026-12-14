@@ -1,8 +1,8 @@
 # Base de données
 
-SQLite locale sur chaque appareil, via drift. Schéma **v13** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
+SQLite locale sur chaque appareil, via drift. Schéma **v14** (`AppDatabase.latestSchemaVersion`). Les tables sont déclarées dans chaque module et assemblées dans `lib/core/database/app_database.dart`.
 
-## Tables (v13)
+## Tables (v14)
 
 | Table | Module | Rôle |
 |---|---|---|
@@ -11,7 +11,11 @@ SQLite locale sur chaque appareil, via drift. Schéma **v13** (`AppDatabase.late
 | `sync_outbox` | core | Journal des modifications à synchroniser |
 | `staff_members` | staff | Personnel, rôle, `pinHash` (jamais de PIN en clair), `isActive` |
 | `menu_categories` | menu | Catégories de la carte, `sortOrder` |
-| `menu_items` | menu | Articles : `priceXaf` >= 0, disponibilité, envoi en cuisine |
+| `menu_items` | menu | Articles : `priceXaf` >= 0 (pour un article à variantes : la moins chère), disponibilité (rupture), envoi en cuisine, `description` et `sortOrder` (v14) |
+| `menu_item_variants` | menu | Variantes d'un article avec leur prix (Demi / Entier, 33 cl / 65 cl), disponibilité, ordre (v14) |
+| `menu_option_groups` | menu | Groupes d'options partagés (accompagnement, suppléments, cuisson) : `minSelect` >= 0, `maxSelect` >= 1 (v14) |
+| `menu_options` | menu | Choix d'un groupe, supplément `priceDeltaXaf` >= 0, disponibilité, ordre (v14) |
+| `menu_item_option_groups` | menu | Groupes proposés par un article ; identifiant `<article>:<groupe>`, un lien retiré puis remis reprend la même ligne (v14) |
 | `dining_tables` | menu | Tables de la salle |
 | `customers` | customers | Clients : nom, téléphone (E.164, unique parmi les clients actifs), notes, `marketingConsent` et `consentUpdatedAt` (v6). `loyaltyPoints` est obsolète depuis v6 (repris dans le journal, plus écrit) |
 | `orders` | pos | Commandes : ticket (`C1-0042`), statut, type, table, client, serveur, `totalXaf` |
@@ -49,7 +53,7 @@ SQLite locale sur chaque appareil, via drift. Schéma **v13** (`AppDatabase.late
 - **Suppression logique** : on renseigne `deletedAt` ; les suppressions peuvent ainsi se propager.
 - **Dates** : stockées en texte ISO-8601 (`store_date_time_values_as_text` dans `build.yaml`).
 - **Argent** : entiers en XAF, colonnes `*Xaf`. Jamais de flottants.
-- **Snapshots** : `order_lines` copie `nameSnapshot` et `unitPriceXaf` ; l'historique ne change pas si la carte change.
+- **Snapshots** : `order_lines` copie `nameSnapshot` et `unitPriceXaf` ; l'historique ne change pas si la carte change. Depuis v14, le libellé copié porte la variante et les options choisies (`Poulet DG (Entier) + Plantain`) et le prix leurs suppléments.
 - **Stock** : la quantité = somme des `stock_movements.delta`. Pas de compteur partagé, donc pas de conflit. L'encaissement d'un ticket (espèces ou Mobile Money) déduit fiche technique × quantité vendue (mouvements `sale`, une seule fois par ticket). Un inventaire fige le stock théorique, enregistre le compté et corrige l'écart par un mouvement `inventory` : l'écart non expliqué est le coulage.
 - **Fidélité** : le solde = somme de `loyalty_transactions.points`. 1 point par tranche de 100 FCFA payés, 1 point = 2 FCFA, utilisable dès 50 points (`LoyaltyProgram`). Les points utilisés sont enregistrés comme un paiement `loyalty` du ticket (la somme des paiements reste égale au total) et ne rapportent pas de points.
 - **Données personnelles** : un message `marketing` exige `customers.marketingConsent` ; la date du consentement est conservée. Les messages ne quittent pas l'appareil qui les a créés.
@@ -105,3 +109,4 @@ La migration s'exécute dans une transaction avec clés étrangères désactivé
 **Retour arrière** : fermer la base, appeler `restore(backup, database)` (supprime `-wal`/`-shm`, remplace le fichier), puis relancer la version précédente de l'application. Il n'y a pas de scripts `down`.
 
 La sauvegarde est déclenchée automatiquement au démarrage par `openGestiaConnection()` (`lib/core/database/connection/connection_native.dart`), avant l'ouverture de la base par drift.
+| v14 | Gestion de la carte : `menu_items.description` et `sort_order`, tables `menu_item_variants`, `menu_option_groups`, `menu_options`, `menu_item_option_groups`, index `idx_menu_items_category`, `idx_menu_item_variants_item`, `idx_menu_options_group`, `idx_menu_item_option_groups_item`. Nouvelles valeurs d'énumération : `audit_entries.action` = `menuPriceChanged`, `menuItemRemoved`. Ajouts seulement |

@@ -5,12 +5,17 @@ import 'package:gestia/core/database/app_database.dart';
 import 'package:gestia/core/providers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/staff_session.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
   late AppDatabase db;
+  late StaffMemberRow owner;
 
-  setUp(() => db = createTestDatabase());
+  setUp(() async {
+    db = createTestDatabase();
+    owner = await createTestOwner(db);
+  });
   tearDown(() => db.close());
 
   Future<void> pumpApp(WidgetTester tester) async {
@@ -19,7 +24,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [databaseProvider.overrideWithValue(db), signedInAs(owner)],
         child: const GestiaApp(),
       ),
     );

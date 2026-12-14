@@ -10,6 +10,7 @@ import 'package:gestia/core/sync/transport/local_transport.dart';
 import 'package:gestia/features/network/network_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/staff_session.dart';
 import '../../helpers/test_database.dart';
 
 class _FakeServer implements LocalSyncServer {
@@ -60,10 +61,12 @@ class _FakeTransport implements LocalTransport {
 
 void main() {
   late AppDatabase db;
+  late StaffMemberRow owner;
   late _FakeTransport transport;
 
-  setUp(() {
+  setUp(() async {
     db = createTestDatabase();
+    owner = await createTestOwner(db);
     transport = _FakeTransport();
   });
   tearDown(() => db.close());
@@ -76,6 +79,7 @@ void main() {
       ProviderScope(
         overrides: [
           databaseProvider.overrideWithValue(db),
+          signedInAs(owner),
           localTransportProvider.overrideWithValue(transport),
         ],
         child: const GestiaApp(),

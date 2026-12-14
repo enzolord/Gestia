@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/features/customers/domain/customer.dart';
 import 'package:gestia/features/customers/domain/messaging.dart';
+import 'package:gestia/features/customers/domain/messaging_settings.dart';
 import 'package:gestia/features/customers/presentation/customer_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,6 +43,8 @@ class _SendMessageDialogState extends ConsumerState<SendMessageDialog> {
       return;
     }
     if (mounted) Navigator.of(context).pop();
+    final demo =
+        ref.read(effectiveMessagingBackendProvider) == MessagingBackend.demo;
     final report = await dispatchMessages(ref);
     messenger.showSnackBar(
       SnackBar(
@@ -49,6 +52,10 @@ class _SendMessageDialogState extends ConsumerState<SendMessageDialog> {
           report.remaining > 0
               ? 'Hors ligne : message en attente, envoi automatique au '
                     'retour du réseau.'
+              : report.failed > 0
+              ? 'Échec de l’envoi : motif sur la fiche du client.'
+              : demo
+              ? 'Mode démonstration : message enregistré, rien n’est parti.'
               : 'Message envoyé.',
         ),
       ),

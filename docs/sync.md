@@ -76,7 +76,7 @@ L'écran cuisine lit les lignes reçues (`sentToKitchenAt` renseigné, non servi
 ## Limites connues (V1)
 
 - Le dernier-écrit-gagne dépend des horloges des appareils (à surveiller ; voir feuille de route).
-- Numéros de ticket : chaque appareil doit avoir son préfixe (`pos_ticket_prefix`, `C1` par défaut) ; réglage dans l'interface à venir avec le module Personnel/Paramètres.
+- Numéros de ticket : chaque appareil doit avoir son préfixe (`pos_ticket_prefix`, `C1` par défaut), réglé dans Paramètres > Cet appareil (responsables). Un préfixe déjà vu sur les tickets d'un autre appareil est refusé.
 - La carte doit être saisie sur la caisse serveur : elle est ensuite diffusée aux autres appareils.
 - Le web ne peut pas héberger ni joindre le serveur local (pas de sockets) : il reste hors ligne.
 - Windows demande d'autoriser l'application dans le pare-feu au premier démarrage du serveur.

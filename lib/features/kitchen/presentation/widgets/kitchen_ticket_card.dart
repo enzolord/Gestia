@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gestia/app/theme.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_ticket.dart';
 import 'package:gestia/features/kitchen/presentation/kitchen_actions.dart';
@@ -17,25 +18,25 @@ class KitchenTicketCard extends ConsumerWidget {
   final KitchenTicket ticket;
   final DateTime now;
 
-  static const _border = Color(0xFFE4E2DC);
   static const _late = Color(0xFFD96A00);
   static const _critical = Color(0xFFC62828);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    final colors = kitchenStatusColors(ticket.status);
+    final p = GestiaPalette.of(context);
+    final colors = kitchenStatusColors(ticket.status, p);
     final urgency = ticket.urgencyAt(now);
     final where = ticket.tableLabel ?? orderTypeLabel(ticket.type);
     final borderColor = switch (urgency) {
       KitchenUrgency.critical => _critical,
       KitchenUrgency.late => _late,
-      KitchenUrgency.normal => _border,
+      KitchenUrgency.normal => p.border,
     };
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: p.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: borderColor,
@@ -105,7 +106,7 @@ class KitchenTicketCard extends ConsumerWidget {
               child: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: colors.button,
-                  foregroundColor: Colors.white,
+                  foregroundColor: colors.onButton,
                   minimumSize: const Size.fromHeight(56),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -144,6 +145,7 @@ class _LineTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
+    final p = GestiaPalette.of(context);
     final done = line.status == KitchenStatus.ready;
     final note = line.note;
     return InkWell(
@@ -181,7 +183,7 @@ class _LineTile extends ConsumerWidget {
               Text(
                 'Ajout',
                 style: text.labelSmall?.copyWith(
-                  color: const Color(0xFF8A4100),
+                  color: p.warningFg,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -193,14 +195,12 @@ class _LineTile extends ConsumerWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1E0),
+                  color: p.warningBg,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   note,
-                  style: text.bodyMedium?.copyWith(
-                    color: const Color(0xFF8A4100),
-                  ),
+                  style: text.bodyMedium?.copyWith(color: p.warningFg),
                 ),
               ),
           ],
@@ -217,21 +217,17 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = kitchenStatusColors(status);
-    // L'en-tête « À préparer » est sombre : en pastille on reste clair.
-    final (background, foreground) = status == KitchenStatus.pending
-        ? (const Color(0xFFEDEBE6), const Color(0xFF1C1F1A))
-        : (colors.header, colors.onHeader);
+    final colors = kitchenStatusColors(status, GestiaPalette.of(context));
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: background,
+        color: colors.chip,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         child: Text(
           kitchenStatusLabel(status),
-          style: TextStyle(color: foreground, fontSize: 12),
+          style: TextStyle(color: colors.onChip, fontSize: 12),
         ),
       ),
     );

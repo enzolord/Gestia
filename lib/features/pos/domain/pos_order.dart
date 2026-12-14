@@ -1,4 +1,5 @@
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
+import 'package:gestia/features/menu/domain/menu.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/order_totals.dart';
 import 'package:meta/meta.dart';
@@ -12,6 +13,9 @@ class MenuEntry {
     required this.name,
     required this.priceXaf,
     this.sendToKitchen = true,
+    this.description,
+    this.variants = const [],
+    this.optionGroups = const [],
   });
 
   final String id;
@@ -22,6 +26,21 @@ class MenuEntry {
   /// `false` pour ce qui ne passe pas par la cuisine (boissons servies au
   /// bar, par exemple).
   final bool sendToKitchen;
+  final String? description;
+
+  /// Variantes disponibles : l'une d'elles doit être choisie.
+  final List<MenuVariant> variants;
+
+  /// Groupes d'options proposés, avec leurs choix disponibles.
+  final List<MenuOptionGroup> optionGroups;
+
+  /// Un appui ouvre le choix de la variante ou des options.
+  bool get needsChoice => variants.isNotEmpty || optionGroups.isNotEmpty;
+
+  /// Prix affiché : celui de la variante la moins chère, le cas échéant.
+  int get fromPriceXaf => variants.isEmpty
+      ? priceXaf
+      : variants.map((v) => v.priceXaf).reduce((a, b) => a < b ? a : b);
 }
 
 @immutable

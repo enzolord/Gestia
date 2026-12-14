@@ -30,6 +30,18 @@ abstract final class StaffPermissions {
     StaffRole.manager,
   };
 
+  /// Gestion de la carte (articles, prix, options) : responsables.
+  static const Set<StaffRole> menu = {StaffRole.owner, StaffRole.manager};
+
+  /// Mise en rupture et remise en vente d'un article de la carte : aussi
+  /// la caisse et la cuisine, qui constatent le manque en service.
+  static const Set<StaffRole> menuAvailability = {
+    StaffRole.owner,
+    StaffRole.manager,
+    StaffRole.cashier,
+    StaffRole.cook,
+  };
+
   /// Personnel à qui confier une tâche de ménage.
   static const Set<StaffRole> housekeeping = {
     StaffRole.housekeeper,
