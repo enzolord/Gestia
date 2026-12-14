@@ -11,6 +11,8 @@ Les fichiers sont publiés dans les [Releases GitHub](https://github.com/enzolor
 | iPhone | Écran cuisine, puis patron | `Gestia-Restaurant-ios-non-signee.ipa` |
 | Navigateur | Démonstration seule (pas de synchro) | `Gestia-Restaurant-web.zip` |
 
+**Gestia Hôtel** est une application séparée : mêmes plateformes, fichiers `Gestia-Hotel-*` (ex. `Gestia-Hotel-windows.zip` pour le PC de réception, `Gestia-Hotel-android.apk` pour le ménage). Elle a sa propre base et son propre réseau local : ses appareils ne se connectent qu'entre eux, jamais à la caisse du restaurant.
+
 Les trois appareils doivent être sur le **même Wi-Fi** (internet non nécessaire ; un partage de connexion suffit) et utiliser le **même code réseau**.
 
 ## Ordinateur (caisse)
