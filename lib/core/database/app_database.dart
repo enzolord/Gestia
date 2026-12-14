@@ -44,6 +44,10 @@ part 'app_database.g.dart';
     StaffMembers,
     MenuCategories,
     MenuItems,
+    MenuItemVariants,
+    MenuOptionGroups,
+    MenuOptions,
+    MenuItemOptionGroups,
     DiningTables,
     Customers,
     Orders,
@@ -80,7 +84,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   /// Version courante du schéma. Toute modification de table l'incrémente.
-  static const latestSchemaVersion = 13;
+  static const latestSchemaVersion = 14;
 
   @override
   int get schemaVersion => latestSchemaVersion;
@@ -266,9 +270,30 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(sql);
           }
         },
+        // v14 : gestion de la carte (description et ordre des articles,
+        // variantes, groupes d'options). Ajouts seulement.
+        from13To14: (m, schema) async {
+          await m.addColumn(schema.menuItems, schema.menuItems.description);
+          await m.addColumn(schema.menuItems, schema.menuItems.sortOrder);
+          await m.createTable(schema.menuItemVariants);
+          await m.createTable(schema.menuOptionGroups);
+          await m.createTable(schema.menuOptions);
+          await m.createTable(schema.menuItemOptionGroups);
+          for (final sql in _menuIndexes) {
+            await customStatement(sql);
+          }
+        },
       ),
     );
   }
+
+  /// Index de la carte (v14).
+  static const _menuIndexes = [
+    'CREATE INDEX idx_menu_items_category ON menu_items (category_id)',
+    'CREATE INDEX idx_menu_item_variants_item ON menu_item_variants (menu_item_id)',
+    'CREATE INDEX idx_menu_options_group ON menu_options (option_group_id)',
+    'CREATE INDEX idx_menu_item_option_groups_item ON menu_item_option_groups (menu_item_id)',
+  ];
 
   /// Une seule facture par séjour (v13).
   static const _stayInvoiceIndexes = [
@@ -436,6 +461,7 @@ class AppDatabase extends _$AppDatabase {
       ..._channelIndexes,
       ..._stayIndexes,
       ..._stayInvoiceIndexes,
+      ..._menuIndexes,
     ];
     for (final sql in statements) {
       await customStatement(sql);

@@ -5,6 +5,8 @@ import 'package:gestia/core/database/tables/system_tables.dart';
 import 'package:gestia/core/ids/id_generator.dart';
 import 'package:gestia/core/time/clock.dart';
 import 'package:gestia/features/audit/domain/audit_action.dart';
+import 'package:gestia/features/menu/data/menu_choices_reader.dart';
+import 'package:gestia/features/menu/domain/menu.dart';
 import 'package:gestia/features/pos/data/order_settlement.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/order_totals.dart';
@@ -42,9 +44,14 @@ class DriftPosRepository implements PosRepository {
 
   // --- Lecture -------------------------------------------------------------
 
+  late final _choices = MenuChoicesReader(_db);
+
   @override
-  Stream<PosMenu> watchMenu() =>
-      _watch([_db.menuCategories, _db.menuItems], _loadMenu);
+  Stream<PosMenu> watchMenu() => _watch([
+    _db.menuCategories,
+    _db.menuItems,
+    ..._choices.tables,
+  ], _loadMenu);
 
   Future<PosMenu> _loadMenu() async {
     final categories =
@@ -58,11 +65,43 @@ class DriftPosRepository implements PosRepository {
     final items =
         await (_db.select(_db.menuItems)
               ..where((i) => i.deletedAt.isNull() & i.isAvailable)
-              ..orderBy([(i) => OrderingTerm.asc(i.name)]))
+              ..orderBy([
+                (i) => OrderingTerm.asc(i.sortOrder),
+                (i) => OrderingTerm.asc(i.name),
+              ]))
             .get();
+    final variants = await _choices.variantsByItem();
+    final groupIds = await _choices.groupIdsByItem();
+    final groups = await _choices.groups();
+    List<MenuVariant> variantsOf(String id) => [
+      for (final v in variants[id] ?? const <MenuVariant>[])
+        if (v.isAvailable) v,
+    ];
+    List<MenuOptionGroup> groupsOf(String id) => [
+      for (final g in groupIds[id] ?? const <String>[])
+        if (groups[g] case final group?)
+          MenuOptionGroup(
+            id: group.id,
+            name: group.name,
+            minSelect: group.minSelect,
+            maxSelect: group.maxSelect,
+            options: group.availableOptions,
+          ),
+    ];
     final order = {for (final (i, c) in categories.indexed) c.id: i};
-    final visible = items.where((i) => order.containsKey(i.categoryId)).toList()
-      ..sort((a, b) => order[a.categoryId]!.compareTo(order[b.categoryId]!));
+    // Un article dont toutes les variantes sont en rupture est masqué.
+    final visible =
+        items
+            .where(
+              (i) =>
+                  order.containsKey(i.categoryId) &&
+                  ((variants[i.id]?.isEmpty ?? true) ||
+                      variantsOf(i.id).isNotEmpty),
+            )
+            .toList()
+          ..sort(
+            (a, b) => order[a.categoryId]!.compareTo(order[b.categoryId]!),
+          );
     return PosMenu(
       sections: [
         for (final c in categories) MenuSection(id: c.id, name: c.name),
@@ -75,6 +114,9 @@ class DriftPosRepository implements PosRepository {
             name: i.name,
             priceXaf: i.priceXaf,
             sendToKitchen: i.sendToKitchen,
+            description: i.description,
+            variants: variantsOf(i.id),
+            optionGroups: groupsOf(i.id),
           ),
       ],
     );
@@ -233,7 +275,11 @@ class DriftPosRepository implements PosRepository {
   }
 
   @override
-  Future<void> addItem(String orderId, String menuItemId) {
+  Future<void> addItem(
+    String orderId,
+    String menuItemId, {
+    MenuSelection selection = const MenuSelection(),
+  }) {
     return _db.transaction(() async {
       final order = await _settlement.activeOrder(orderId);
       await _settlement.ensureNoPendingMobileMoney(orderId);
@@ -248,6 +294,24 @@ class DriftPosRepository implements PosRepository {
       if (item == null) {
         throw const PosException('Cet article n’est plus disponible.');
       }
+      final PricedSelection priced;
+      try {
+        final groups = await _choices.groups();
+        final groupIds = await _choices.groupIdsByItem(menuItemId: item.id);
+        priced = MenuSelectionPricer.price(
+          name: item.name,
+          basePriceXaf: item.priceXaf,
+          variants:
+              (await _choices.variantsByItem(menuItemId: item.id))[item.id] ??
+              const [],
+          groups: [
+            for (final id in groupIds[item.id] ?? const <String>[]) ?groups[id],
+          ],
+          selection: selection,
+        );
+      } on MenuException catch (e) {
+        throw PosException(e.message);
+      }
       final now = _clock.now();
       // On regroupe sur une ligne brouillon existante ; une ligne déjà
       // envoyée reste intacte et l'ajout part sur une nouvelle ligne.
@@ -257,6 +321,8 @@ class DriftPosRepository implements PosRepository {
                   (l) =>
                       l.orderId.equals(orderId) &
                       l.menuItemId.equals(menuItemId) &
+                      l.nameSnapshot.equals(priced.label) &
+                      l.unitPriceXaf.equals(priced.unitPriceXaf) &
                       l.deletedAt.isNull() &
                       l.sentToKitchenAt.isNull() &
                       l.note.isNull(),
@@ -275,8 +341,8 @@ class DriftPosRepository implements PosRepository {
                 id: _ids.newId(),
                 orderId: orderId,
                 menuItemId: item.id,
-                nameSnapshot: item.name,
-                unitPriceXaf: item.priceXaf,
+                nameSnapshot: priced.label,
+                unitPriceXaf: priced.unitPriceXaf,
                 quantity: 1,
                 createdAt: now,
                 updatedAt: now,

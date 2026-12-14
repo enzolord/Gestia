@@ -398,4 +398,38 @@ void main() {
     );
     await db.close();
   });
+
+  test('v13 -> v14 garde la carte et ajoute variantes et options', () async {
+    final schema = await verifier.schemaAt(13);
+    const at = '2026-12-01T10:00:00.000Z';
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO menu_categories (id, created_at, updated_at, '
+        "origin_device_id, name, sort_order) VALUES ('c1', '$at', '$at', "
+        "'d1', 'Plats', 0)",
+      )
+      ..execute(
+        'INSERT INTO menu_items (id, created_at, updated_at, '
+        'origin_device_id, category_id, name, price_xaf, is_available, '
+        "send_to_kitchen) VALUES ('m1', '$at', '$at', 'd1', 'c1', "
+        "'Poulet DG', 6500, 1, 1)",
+      );
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 14);
+    final item = (await db.select(db.menuItems).get()).single;
+    expect(item.name, 'Poulet DG');
+    expect(item.priceXaf, 6500);
+    expect(item.description, isNull);
+    expect(item.sortOrder, 0);
+    expect(await db.select(db.menuItemVariants).get(), isEmpty);
+    final indexes = await db
+        .customSelect(
+          "SELECT name FROM sqlite_master WHERE type = 'index' "
+          "AND name LIKE 'idx_menu_%'",
+        )
+        .map((r) => r.read<String>('name'))
+        .get();
+    expect(indexes, hasLength(4));
+    await db.close();
+  });
 }

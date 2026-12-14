@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gestia/features/menu/domain/menu.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/pos_repository.dart';
 import 'package:gestia/features/pos/presentation/pos_providers.dart';
@@ -32,14 +33,15 @@ Future<T?> runPosAction<T>(
 Future<void> addItemToCurrentOrder(
   BuildContext context,
   WidgetRef ref,
-  String menuItemId,
-) async {
+  String menuItemId, {
+  MenuSelection selection = const MenuSelection(),
+}) async {
   await runPosAction(context, ref, (repository) async {
     var orderId = ref.read(currentOrderIdProvider);
     if (orderId == null) {
       orderId = await repository.openOrder(type: OrderType.dineIn);
       ref.read(currentOrderIdProvider.notifier).current = orderId;
     }
-    await repository.addItem(orderId, menuItemId);
+    await repository.addItem(orderId, menuItemId, selection: selection);
   });
 }

@@ -8,6 +8,7 @@ import 'package:gestia/core/ui/money.dart';
 import 'package:gestia/features/pos/domain/pos_order.dart';
 import 'package:gestia/features/pos/presentation/pos_actions.dart';
 import 'package:gestia/features/pos/presentation/pos_providers.dart';
+import 'package:gestia/features/pos/presentation/widgets/menu_choice_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Catégories et grille des plats : un appui ajoute le plat au ticket.
@@ -208,7 +209,18 @@ class _MenuTile extends ConsumerWidget {
       child: InkWell(
         onTap: () async {
           unawaited(HapticFeedback.selectionClick());
-          await addItemToCurrentOrder(context, ref, item.id);
+          if (!item.needsChoice) {
+            await addItemToCurrentOrder(context, ref, item.id);
+            return;
+          }
+          final selection = await showMenuChoiceSheet(context, item);
+          if (selection == null || !context.mounted) return;
+          await addItemToCurrentOrder(
+            context,
+            ref,
+            item.id,
+            selection: selection,
+          );
         },
         child: Stack(
           children: [
@@ -234,7 +246,9 @@ class _MenuTile extends ConsumerWidget {
                     ),
                   ),
                   Text(
-                    formatXaf(item.priceXaf),
+                    item.variants.isEmpty
+                        ? formatXaf(item.priceXaf)
+                        : 'dès ${formatXaf(item.fromPriceXaf)}',
                     style: TextStyle(
                       color: p.brand,
                       fontSize: 15,
@@ -286,7 +300,9 @@ class _EmptyMenu extends ConsumerWidget {
     return EmptyState(
       icon: Icons.restaurant_menu,
       title: 'La carte est vide.',
-      message: 'Chargez une carte de démonstration pour essayer la caisse.',
+      message:
+          'Saisissez votre carte dans l’onglet « Carte », ou chargez une '
+          'carte de démonstration pour essayer la caisse.',
       action: FilledButton.icon(
         onPressed: () async {
           final seeder = await ref.read(demoMenuSeederProvider.future);
