@@ -1,3 +1,4 @@
+import 'package:gestia/features/menu/domain/menu.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:gestia/features/pos/domain/pos_order.dart';
 import 'package:meta/meta.dart';
@@ -62,7 +63,13 @@ abstract interface class PosRepository {
   Stream<PosOrder?> watchOrder(String orderId);
   Stream<List<PosOrder>> watchActiveOrders();
 
-  Future<void> addItem(String orderId, String menuItemId);
+  /// Ajoute un article. Un article à variantes ou à options exige sa
+  /// [selection] ; le libellé et le prix de la ligne en tiennent compte.
+  Future<void> addItem(
+    String orderId,
+    String menuItemId, {
+    MenuSelection selection = const MenuSelection(),
+  });
 
   /// Ajoute (delta > 0) ou retire (delta < 0) des unités d'une ligne non
   /// envoyée. Une ligne à zéro est supprimée.

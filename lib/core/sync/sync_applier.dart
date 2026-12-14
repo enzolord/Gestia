@@ -38,8 +38,15 @@ class SyncTable<D extends DataClass> {
     return row?.toJson();
   }
 
-  Future<void> write(AppDatabase db, D row) =>
-      db.into(table).insertOnConflictUpdate(row as Insertable<D>);
+  /// Écrit toutes les colonnes, valeurs nulles comprises : une ligne
+  /// restaurée (`deletedAt` remis à nul) ou un champ vidé se propage aussi.
+  /// (Une ligne de données drift omet ses colonnes nulles à l'upsert.)
+  Future<void> write(AppDatabase db, D row) {
+    // Chaque ligne générée par drift expose `toCompanion` ; son type exact
+    // n'est connu qu'à l'exécution (la liste des tables est hétérogène).
+    final companion = (row as dynamic).toCompanion(false) as Insertable<D>;
+    return db.into(table).insertOnConflictUpdate(companion);
+  }
 }
 
 /// Sérialiseur par défaut de drift, mais qui rend les dates en UTC (le
@@ -67,6 +74,10 @@ Map<String, SyncTable> syncTables(AppDatabase db) => {
     SyncTable(db.staffMembers, StaffMemberRow.fromJson),
     SyncTable(db.menuCategories, MenuCategoryRow.fromJson),
     SyncTable(db.menuItems, MenuItemRow.fromJson),
+    SyncTable(db.menuItemVariants, MenuItemVariantRow.fromJson),
+    SyncTable(db.menuOptionGroups, MenuOptionGroupRow.fromJson),
+    SyncTable(db.menuOptions, MenuOptionRow.fromJson),
+    SyncTable(db.menuItemOptionGroups, MenuItemOptionGroupRow.fromJson),
     SyncTable(db.diningTables, DiningTableRow.fromJson),
     SyncTable(db.customers, CustomerRow.fromJson),
     SyncTable(db.orders, OrderRow.fromJson),

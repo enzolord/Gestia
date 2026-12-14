@@ -7,6 +7,7 @@ import 'package:gestia/features/hotel/presentation/hotel_page.dart';
 import 'package:gestia/features/housekeeping/presentation/housekeeping_tab.dart';
 import 'package:gestia/features/inventory/presentation/inventory_page.dart';
 import 'package:gestia/features/kitchen/presentation/kitchen_page.dart';
+import 'package:gestia/features/menu/presentation/menu_page.dart';
 import 'package:gestia/features/network/presentation/network_page.dart';
 import 'package:gestia/features/payments/presentation/saspay_settings_page.dart';
 import 'package:gestia/features/pos/presentation/pos_page.dart';
@@ -33,6 +34,7 @@ GoRouter buildRouter([GestiaEdition edition = GestiaEdition.restaurant]) {
                   builder: (_, _) => switch (destination) {
                     AppDestination.pos => const PosPage(),
                     AppDestination.kitchen => const KitchenPage(),
+                    AppDestination.menu => const MenuPage(),
                     AppDestination.inventory => const InventoryPage(),
                     AppDestination.customers => const CustomersPage(),
                     AppDestination.planning => const PlanningTab(),
