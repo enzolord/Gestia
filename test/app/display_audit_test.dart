@@ -17,6 +17,7 @@ import 'package:gestia/features/pos/data/drift_pos_repository.dart';
 import 'package:gestia/features/pos/domain/order_enums.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/staff_session.dart';
 import '../helpers/test_database.dart';
 
 /// Audit d'affichage : chaque écran de chaque produit, en thème clair et
@@ -61,6 +62,7 @@ void main() {
   });
 
   late AppDatabase db;
+  late StaffMemberRow owner;
 
   // Vraie police de l'application : les largeurs de texte (et donc les
   // débordements) sont celles des appareils.
@@ -71,7 +73,10 @@ void main() {
     }
     await loader.load();
   });
-  setUp(() => db = createTestDatabase());
+  setUp(() async {
+    db = createTestDatabase();
+    owner = await createTestOwner(db);
+  });
   tearDown(() => db.close());
 
   /// Données de démonstration : carte, et trois bons en cuisine à des
@@ -136,6 +141,7 @@ void main() {
                 overrides: [
                   editionProvider.overrideWithValue(edition),
                   databaseProvider.overrideWithValue(db),
+                  signedInAs(owner),
                 ],
                 child: const GestiaApp(),
               ),

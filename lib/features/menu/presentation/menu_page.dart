@@ -70,15 +70,9 @@ class _EditorBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final staff = ref.watch(menuStaffProvider).value ?? const [];
+    // Le membre connecté signe d'office s'il est autorisé ; sinon un
+    // responsable valide par code PIN (voir ResponsiblePicker).
     final editor = ref.watch(menuEditorIdProvider);
-    if (editor == null && staff.length == 1) {
-      // Un seul compte autorisé : il est choisi d'office.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (ref.read(menuEditorIdProvider) == null) {
-          ref.read(menuEditorIdProvider.notifier).current = staff.single.id;
-        }
-      });
-    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Wrap(

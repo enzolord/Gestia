@@ -13,6 +13,7 @@ import 'package:gestia/features/pos/presentation/widgets/menu_panel.dart';
 import 'package:gestia/features/staff/data/staff_directory.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/staff_session.dart';
 import '../../helpers/test_database.dart';
 
 void main() {
@@ -23,6 +24,8 @@ void main() {
   late String category;
   const ids = UuidV7Generator();
 
+  late StaffMemberRow ownerRow;
+
   setUp(() async {
     db = createTestDatabase();
     clock = FixedClock(DateTime.utc(2026, 12, 14, 9));
@@ -32,12 +35,13 @@ void main() {
       clock: clock,
       deviceId: 'caisse',
     );
-    owner = (await StaffDirectory(
+    ownerRow = await StaffDirectory(
       db: db,
       ids: ids,
       clock: clock,
       deviceId: 'caisse',
-    ).createOwner('Awa')).id;
+    ).createOwner('Awa');
+    owner = ownerRow.id;
     category = await menu.createCategory('Plats', staffId: owner);
   });
 
@@ -52,6 +56,7 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           clockProvider.overrideWithValue(clock),
+          signedInAs(ownerRow),
         ],
         child: MaterialApp(home: Scaffold(body: page)),
       ),

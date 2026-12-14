@@ -1,12 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/core/database/app_database.dart';
+import 'package:gestia/features/staff/domain/pin_hasher.dart';
 import 'package:gestia/features/staff/domain/staff_authorization.dart';
+import 'package:gestia/features/staff/presentation/pin_pad.dart';
 import 'package:gestia/features/staff/presentation/staff_providers.dart';
+import 'package:gestia/features/staff/presentation/staff_session.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Choix du membre du personnel qui autorise une action sensible, parmi
-/// [candidates]. Sans aucun candidat, propose de créer le compte du
-/// propriétaire (en attendant le module Personnel).
+/// Membre du personnel qui autorise une action sensible, parmi
+/// [candidates] (les rôles autorisés).
+///
+/// Si le membre connecté en fait partie, il est retenu d'office. Sinon, un
+/// responsable valide sur place avec son code PIN (« validation
+/// responsable »). Personne ne peut être choisi sans s'être authentifié.
 class ResponsiblePicker extends ConsumerStatefulWidget {
   const ResponsiblePicker({
     required this.candidates,
@@ -24,69 +32,149 @@ class ResponsiblePicker extends ConsumerStatefulWidget {
 }
 
 class _ResponsiblePickerState extends ConsumerState<ResponsiblePicker> {
-  final _ownerName = TextEditingController();
-  String? _error;
+  /// Membres authentifiés par PIN dans ce formulaire.
+  final _verified = <String>{};
 
-  @override
-  void dispose() {
-    _ownerName.dispose();
-    super.dispose();
+  List<StaffMemberRow> get _withPin => [
+    for (final s in widget.candidates)
+      if (PinHasher.hasPin(s.pinHash)) s,
+  ];
+
+  Future<void> _authorize() async {
+    final staff = await showDialog<StaffMemberRow>(
+      context: context,
+      builder: (_) => PinAuthorizationDialog(candidates: _withPin),
+    );
+    if (staff == null || !mounted) return;
+    setState(() => _verified.add(staff.id));
+    widget.onChanged(staff.id);
   }
 
-  Future<void> _createOwner() async {
+  @override
+  Widget build(BuildContext context) {
+    final me = ref.watch(currentStaffProvider);
+    final meAllowed = me != null && widget.candidates.any((s) => s.id == me.id);
+    if (meAllowed) _verified.add(me.id);
+    final selected = widget.candidates
+        .where((s) => s.id == widget.value && _verified.contains(s.id))
+        .firstOrNull;
+    if (selected == null && meAllowed) {
+      // Le membre connecté autorise lui-même l'action.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.value != me.id) widget.onChanged(me.id);
+      });
+    }
+    final shown = selected ?? (meAllowed ? me : null);
+    if (_withPin.isEmpty && shown == null) {
+      return const Text(
+        'Aucun responsable autorisé n’a de code PIN. Ajoutez-en un dans '
+        'Paramètres > Personnel.',
+        key: Key('responsible-none'),
+      );
+    }
+    return InputDecorator(
+      decoration: const InputDecoration(labelText: 'Autorisé par'),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              shown == null
+                  ? 'Validation par code PIN requise'
+                  : '${shown.displayName} (${shown.role.label})',
+              key: const Key('responsible'),
+            ),
+          ),
+          TextButton.icon(
+            key: const Key('responsible-pin'),
+            onPressed: _withPin.isEmpty ? null : () => unawaited(_authorize()),
+            icon: const Icon(Icons.pin_outlined, size: 18),
+            label: Text(shown == null ? 'Valider' : 'Autre responsable'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Validation d'une action par un responsable : choix du compte puis code
+/// PIN. Renvoie le membre authentifié.
+class PinAuthorizationDialog extends ConsumerStatefulWidget {
+  const PinAuthorizationDialog({required this.candidates, super.key});
+
+  final List<StaffMemberRow> candidates;
+
+  @override
+  ConsumerState<PinAuthorizationDialog> createState() =>
+      _PinAuthorizationDialogState();
+}
+
+class _PinAuthorizationDialogState
+    extends ConsumerState<PinAuthorizationDialog> {
+  late String? _staffId = widget.candidates.length == 1
+      ? widget.candidates.single.id
+      : null;
+  String? _error;
+  bool _busy = false;
+
+  Future<void> _submit(String pin) async {
+    final id = _staffId;
+    if (id == null) {
+      setState(() => _error = 'Choisissez le responsable.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       final directory = await ref.read(staffDirectoryProvider.future);
-      final owner = await directory.createOwner(_ownerName.text);
-      widget.onChanged(owner.id);
+      final staff = await directory.verifyPin(id, pin);
+      if (mounted) Navigator.of(context).pop(staff);
     } on AuthorizationException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.candidates.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Aucun responsable enregistré.'),
-          Row(
+    return AlertDialog(
+      title: const Text('Validation responsable'),
+      content: SizedBox(
+        width: 340,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('owner-name'),
-                  controller: _ownerName,
-                  decoration: InputDecoration(
-                    labelText: 'Nom du propriétaire',
-                    errorText: _error,
-                  ),
-                ),
+              DropdownButtonFormField<String>(
+                key: const Key('authorize-staff'),
+                initialValue: _staffId,
+                decoration: const InputDecoration(labelText: 'Responsable'),
+                items: [
+                  for (final s in widget.candidates)
+                    DropdownMenuItem(
+                      value: s.id,
+                      child: Text('${s.displayName} (${s.role.label})'),
+                    ),
+                ],
+                onChanged: (v) => setState(() {
+                  _staffId = v;
+                  _error = null;
+                }),
               ),
-              TextButton(
-                key: const Key('owner-create'),
-                onPressed: _createOwner,
-                child: const Text('Créer'),
-              ),
+              const SizedBox(height: 16),
+              PinPad(onSubmit: _submit, error: _error, busy: _busy),
             ],
           ),
-        ],
-      );
-    }
-    final selected = widget.candidates.any((s) => s.id == widget.value)
-        ? widget.value
-        : null;
-    return DropdownButtonFormField<String>(
-      key: const Key('responsible'),
-      initialValue: selected,
-      decoration: const InputDecoration(labelText: 'Autorisé par'),
-      items: [
-        for (final s in widget.candidates)
-          DropdownMenuItem(
-            value: s.id,
-            child: Text('${s.displayName} (${s.role.label})'),
-          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Annuler'),
+        ),
       ],
-      onChanged: widget.onChanged,
     );
   }
 }

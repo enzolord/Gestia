@@ -38,7 +38,31 @@ enum AuditAction {
   menuPriceChanged('Prix de la carte modifié'),
 
   /// Article retiré de la carte (nom, prix, catégorie).
-  menuItemRemoved('Article retiré de la carte');
+  menuItemRemoved('Article retiré de la carte'),
+
+  /// Membre du personnel ajouté (nom, rôle, PIN défini ou non).
+  staffCreated('Membre du personnel ajouté'),
+
+  /// Nom ou rôle d'un membre modifié (avant, après).
+  staffUpdated('Membre du personnel modifié'),
+
+  /// Code PIN défini ou réinitialisé (jamais le PIN lui-même).
+  staffPinChanged('Code PIN modifié'),
+
+  /// Compte désactivé : il ne peut plus se connecter.
+  staffDeactivated('Compte du personnel désactivé'),
+
+  /// Compte réactivé.
+  staffReactivated('Compte du personnel réactivé'),
+
+  /// Connexion par code PIN sur cet appareil.
+  staffSignedIn('Connexion au poste'),
+
+  /// Compte verrouillé après trop d'échecs de code PIN.
+  staffPinLocked('Compte verrouillé (PIN erroné)'),
+
+  /// Réglage de l'appareil modifié (préfixe des tickets, verrouillage).
+  deviceSettingChanged("Réglage de l'appareil modifié");
 
   AuditAction(this.label);
 

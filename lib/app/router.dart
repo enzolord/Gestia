@@ -12,6 +12,8 @@ import 'package:gestia/features/network/presentation/network_page.dart';
 import 'package:gestia/features/payments/presentation/saspay_settings_page.dart';
 import 'package:gestia/features/pos/presentation/pos_page.dart';
 import 'package:gestia/features/reports/presentation/reports_page.dart';
+import 'package:gestia/features/settings/presentation/settings_page.dart';
+import 'package:gestia/features/staff/presentation/staff_page.dart';
 import 'package:go_router/go_router.dart';
 
 /// Routes d'un produit Gestia : un onglet par module, état conservé entre
@@ -60,6 +62,8 @@ GoRouter buildRouter([GestiaEdition edition = GestiaEdition.restaurant]) {
         path: MessagingSettingsPage.path,
         builder: (_, _) => const MessagingSettingsPage(),
       ),
+      GoRoute(path: StaffPage.path, builder: (_, _) => const StaffPage()),
+      GoRoute(path: SettingsPage.path, builder: (_, _) => const SettingsPage()),
     ],
   );
 }

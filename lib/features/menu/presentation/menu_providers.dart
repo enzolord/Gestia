@@ -6,6 +6,7 @@ import 'package:gestia/features/menu/domain/menu.dart';
 import 'package:gestia/features/menu/domain/menu_repository.dart';
 import 'package:gestia/features/staff/domain/staff_authorization.dart';
 import 'package:gestia/features/staff/presentation/staff_providers.dart';
+import 'package:gestia/features/staff/presentation/staff_session.dart';
 
 final menuRepositoryProvider = FutureProvider<MenuRepository>((ref) async {
   return DriftMenuRepository(
@@ -28,14 +29,18 @@ final menuStaffProvider = StreamProvider<List<StaffMemberRow>>((ref) async* {
 });
 
 /// Membre du personnel qui signe les modifications de la carte sur cet
-/// écran (en attendant la connexion par code PIN).
+/// écran : le membre connecté, ou un responsable validé par code PIN.
+/// Remis à zéro à chaque changement d'utilisateur.
 final menuEditorIdProvider = NotifierProvider<MenuEditorId, String?>(
   MenuEditorId.new,
 );
 
 class MenuEditorId extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() {
+    ref.watch(currentStaffProvider);
+    return null;
+  }
 
   String? get current => state;
 

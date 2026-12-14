@@ -247,9 +247,12 @@ void main() {
     expect((await entry(r101)).status, RoomStatus.dirty);
     expect((await tasks()).single.kind, HousekeepingTaskKind.deepClean);
 
-    final audit = await (db.select(
-      db.auditEntries,
-    )..orderBy([(a) => OrderingTerm.asc(a.sequence)])).get();
+    final audit = [
+      for (final a in await (db.select(
+        db.auditEntries,
+      )..orderBy([(a) => OrderingTerm.asc(a.sequence)])).get())
+        if (a.action != AuditAction.staffCreated) a,
+    ];
     expect(audit.map((a) => a.action), [
       AuditAction.roomOutOfService,
       AuditAction.roomBackInService,
