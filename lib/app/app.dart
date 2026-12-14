@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/app/router.dart';
 import 'package:gestia/app/theme.dart';
+import 'package:gestia/core/edition.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +13,8 @@ class GestiaApp extends ConsumerStatefulWidget {
 }
 
 class _GestiaAppState extends ConsumerState<GestiaApp> {
-  late final GoRouter _router = buildRouter();
+  late final GestiaEdition _edition = ref.read(editionProvider);
+  late final GoRouter _router = buildRouter(_edition);
 
   @override
   void dispose() {
@@ -23,7 +25,7 @@ class _GestiaAppState extends ConsumerState<GestiaApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Gestia',
+      title: _edition.displayName,
       debugShowCheckedModeBanner: false,
       theme: GestiaTheme.light(),
       darkTheme: GestiaTheme.dark(),

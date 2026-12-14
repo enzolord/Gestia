@@ -6,12 +6,16 @@ import 'package:gestia/core/sync/local_network.dart';
 import 'package:gestia/core/sync/sync_message.dart';
 import 'package:gestia/core/sync/transport/local_transport.dart';
 
-LocalTransport createPlatformTransport() => const IoLocalTransport();
+LocalTransport createPlatformTransport({int discoveryPort = 47601}) =>
+    IoLocalTransport(discoveryPort: discoveryPort);
 
 /// Réseau local sur `dart:io` : WebSocket pour les échanges, diffusion UDP
 /// pour trouver la caisse sans saisir d'adresse IP.
 class IoLocalTransport implements LocalTransport {
-  const IoLocalTransport();
+  const IoLocalTransport({this.discoveryPort = 47601});
+
+  /// Port UDP de l'annonce de la caisse (propre à chaque produit).
+  final int discoveryPort;
 
   @override
   bool get isSupported => true;
@@ -23,7 +27,8 @@ class IoLocalTransport implements LocalTransport {
   LocalSyncClient createClient() => const WebSocketSyncClient();
 
   @override
-  LocalServiceDiscovery createDiscovery() => UdpServiceDiscovery();
+  LocalServiceDiscovery createDiscovery() =>
+      UdpServiceDiscovery(port: discoveryPort);
 }
 
 /// Chemin HTTP du point d'entrée WebSocket.

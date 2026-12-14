@@ -14,4 +14,6 @@ abstract interface class LocalTransport {
   LocalServiceDiscovery createDiscovery();
 }
 
-LocalTransport createLocalTransport() => impl.createPlatformTransport();
+/// [discoveryPort] : port UDP de l'annonce, propre à chaque produit Gestia.
+LocalTransport createLocalTransport({int discoveryPort = 47601}) =>
+    impl.createPlatformTransport(discoveryPort: discoveryPort);

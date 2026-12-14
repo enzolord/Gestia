@@ -3,6 +3,7 @@ import 'package:gestia/core/database/app_database.dart';
 import 'package:gestia/core/database/connection/connection.dart';
 import 'package:gestia/core/database/outbox_recorder.dart';
 import 'package:gestia/core/device/device_identity.dart';
+import 'package:gestia/core/edition.dart';
 import 'package:gestia/core/ids/id_generator.dart';
 import 'package:gestia/core/time/clock.dart';
 
@@ -15,7 +16,9 @@ final idGeneratorProvider = Provider<IdGenerator>(
 );
 
 final databaseProvider = Provider<AppDatabase>((ref) {
-  final db = AppDatabase(openGestiaConnection());
+  final db = AppDatabase(
+    openGestiaConnection(name: ref.watch(editionProvider).databaseName),
+  );
   ref.onDispose(db.close);
   return db;
 });

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gestia/core/database/app_database.dart';
+import 'package:gestia/core/edition.dart';
 import 'package:gestia/core/providers.dart';
 import 'package:gestia/core/sync/local_network.dart';
 import 'package:gestia/core/sync/sync_client_engine.dart';
@@ -44,11 +45,14 @@ class NetworkConfig {
   final String manualAddress;
 
   /// `(hôte, port)` saisis à la main, ou `null`.
-  (String, int)? get manualTarget {
+  (String, int)? get manualTarget => manualTargetFor(GestiaService.defaultPort);
+
+  /// Comme [manualTarget], avec le port par défaut du produit Gestia.
+  (String, int)? manualTargetFor(int defaultPort) {
     final value = manualAddress.trim();
     if (value.isEmpty) return null;
     final i = value.lastIndexOf(':');
-    if (i <= 0) return (value, GestiaService.defaultPort);
+    if (i <= 0) return (value, defaultPort);
     final port = int.tryParse(value.substring(i + 1));
     return port == null ? null : (value.substring(0, i), port);
   }
@@ -105,7 +109,9 @@ class NetworkState {
 }
 
 final localTransportProvider = Provider<LocalTransport>(
-  (ref) => createLocalTransport(),
+  (ref) => createLocalTransport(
+    discoveryPort: ref.watch(editionProvider).discoveryPort,
+  ),
 );
 
 final networkControllerProvider =
@@ -206,7 +212,7 @@ class NetworkController extends Notifier<NetworkState> {
       appVersion: gestiaAppVersion,
     );
     try {
-      final port = await server.start();
+      final port = await server.start(port: ref.read(editionProvider).syncPort);
       final subscription = engine.serve(server.connections);
       final peers = engine.peers.listen(
         (p) => state = state.copyWith(peers: p, message: state.message),
@@ -304,7 +310,7 @@ class NetworkController extends Notifier<NetworkState> {
     NetworkConfig config,
     bool Function() alive,
   ) async {
-    final manual = config.manualTarget;
+    final manual = config.manualTargetFor(ref.read(editionProvider).syncPort);
     if (manual != null) return manual;
     state = state.copyWith(
       phase: NetworkPhase.searching,

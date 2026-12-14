@@ -1,7 +1,8 @@
 import 'package:gestia/core/sync/local_network.dart';
 import 'package:gestia/core/sync/transport/local_transport.dart';
 
-LocalTransport createPlatformTransport() => const _UnsupportedTransport();
+LocalTransport createPlatformTransport({int discoveryPort = 47601}) =>
+    const _UnsupportedTransport();
 
 class _UnsupportedTransport implements LocalTransport {
   const _UnsupportedTransport();
