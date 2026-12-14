@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gestia/app/theme.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_ticket.dart';
 import 'package:gestia/features/kitchen/presentation/kitchen_actions.dart';
@@ -11,11 +12,22 @@ import 'package:material_ui/material_ui.dart';
 class KitchenPage extends ConsumerWidget {
   const KitchenPage({super.key});
 
-  /// Largeur d'un bon ; le nombre de colonnes suit la largeur de l'écran.
+  /// Largeur cible d'un bon ; le nombre de colonnes suit la largeur de
+  /// l'écran, sans jamais rétrécir un bon sous [_minCardWidth] (un seul bon
+  /// par ligne sur téléphone).
   static const _cardWidth = 320.0;
+  static const _minCardWidth = 260.0;
+  static const _padding = 20.0;
+  static const _spacing = 14.0;
 
-  /// Fond de la maquette V1.
-  static const _background = Color(0xFFF6F5F2);
+  static int _columns(double width) {
+    final available = width - 2 * _padding + _spacing;
+    final count = (available / (_cardWidth + _spacing)).ceil();
+    for (var n = count; n > 1; n--) {
+      if (available / n - _spacing >= _minCardWidth) return n;
+    }
+    return 1;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,7 +43,7 @@ class KitchenPage extends ConsumerWidget {
             ? all
             : all.where((t) => t.status == filter).toList();
         return ColoredBox(
-          color: _background,
+          color: GestiaPalette.of(context).canvas,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -40,20 +52,22 @@ class KitchenPage extends ConsumerWidget {
               Expanded(
                 child: shown.isEmpty
                     ? _EmptyBoard(filtered: filter != null)
-                    : GridView.builder(
-                        padding: const EdgeInsets.all(20),
-                        gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: _cardWidth,
-                              mainAxisExtent: 360,
-                              crossAxisSpacing: 14,
-                              mainAxisSpacing: 14,
-                            ),
-                        itemCount: shown.length,
-                        itemBuilder: (_, i) => KitchenTicketCard(
-                          key: ValueKey(shown[i].orderId),
-                          ticket: shown[i],
-                          now: now,
+                    : LayoutBuilder(
+                        builder: (context, constraints) => GridView.builder(
+                          padding: const EdgeInsets.all(_padding),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: _columns(constraints.maxWidth),
+                                mainAxisExtent: 360,
+                                crossAxisSpacing: _spacing,
+                                mainAxisSpacing: _spacing,
+                              ),
+                          itemCount: shown.length,
+                          itemBuilder: (_, i) => KitchenTicketCard(
+                            key: ValueKey(shown[i].orderId),
+                            ticket: shown[i],
+                            now: now,
+                          ),
                         ),
                       ),
               ),

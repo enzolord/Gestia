@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gestia/app/theme.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_repository.dart';
 import 'package:gestia/features/kitchen/domain/kitchen_status.dart';
 import 'package:gestia/features/kitchen/presentation/kitchen_providers.dart';
@@ -19,24 +20,43 @@ String kitchenTicketAction(KitchenStatus status) => switch (status) {
   KitchenStatus.ready || KitchenStatus.served => 'Servi',
 };
 
-/// Couleurs d'une étape (maquette V1) : en-tête du bon et bouton.
-({Color header, Color onHeader, Color button}) kitchenStatusColors(
-  KitchenStatus status,
-) => switch (status) {
+/// Couleurs d'une étape (maquette V1) : en-tête du bon, bouton et
+/// pastille. Tirées de la palette du thème pour rester lisibles en clair
+/// comme en sombre (contraste ≥ 4,5:1, vérifié par les tests).
+({
+  Color header,
+  Color onHeader,
+  Color button,
+  Color onButton,
+  Color chip,
+  Color onChip,
+})
+kitchenStatusColors(KitchenStatus status, GestiaPalette p) => switch (status) {
   KitchenStatus.pending => (
-    header: const Color(0xFF1C1F1A),
-    onHeader: Colors.white,
-    button: const Color(0xFF1C1F1A),
+    header: p.ink,
+    onHeader: p.surface,
+    button: p.ink,
+    onButton: p.surface,
+    // L'en-tête « À préparer » est très contrasté : en pastille on reste
+    // discret.
+    chip: p.border,
+    onChip: p.ink,
   ),
   KitchenStatus.preparing => (
-    header: const Color(0xFFFFE8C2),
-    onHeader: const Color(0xFF6B3500),
-    button: const Color(0xFFB85A00),
+    header: p.warningBg,
+    onHeader: p.warningFg,
+    button: p.warningFg,
+    onButton: p.warningBg,
+    chip: p.warningBg,
+    onChip: p.warningFg,
   ),
   KitchenStatus.ready || KitchenStatus.served => (
-    header: const Color(0xFFE3F3EA),
-    onHeader: const Color(0xFF155C39),
-    button: const Color(0xFF1F7A4D),
+    header: p.successBg,
+    onHeader: p.successFg,
+    button: p.brandStrong,
+    onButton: p.successBg,
+    chip: p.successBg,
+    onChip: p.successFg,
   ),
 };
 
