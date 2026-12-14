@@ -152,7 +152,6 @@ class GestiaLogo extends StatelessWidget {
         'assets/branding/logo.png',
         width: size,
         height: size,
-        filterQuality: FilterQuality.medium,
       ),
     );
   }
