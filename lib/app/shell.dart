@@ -148,11 +148,7 @@ class GestiaLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: Image.asset(
-        'assets/branding/logo.png',
-        width: size,
-        height: size,
-      ),
+      child: Image.asset('assets/branding/logo.png', width: size, height: size),
     );
   }
 }
