@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Prépare une copie de travail pour compiler Gestia Hôtel, application
 # distincte de Gestia Restaurant : identifiant, nom, nom du binaire et
-# icônes (G bleu nuit) propres à l'hôtel. À lancer en CI avant
+# icônes (G bleu nuit) propres à l'hôtel.
+# Nom macOS en ASCII (« Gestia Hotel ») : la signature ad hoc échoue sur un
+# nom de binaire accentué. À lancer en CI avant
 # `flutter build ... -t lib/main_hotel.dart` ; ne pas committer le résultat.
 # Les icônes sont pré-rendues dans assets/branding/hotel/icons.
 set -euo pipefail
@@ -18,7 +20,7 @@ for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
 done
 
 # macOS
-sub 's/^PRODUCT_NAME = .*/PRODUCT_NAME = Gestia Hôtel/' macos/Runner/Configs/AppInfo.xcconfig
+sub 's/^PRODUCT_NAME = .*/PRODUCT_NAME = Gestia Hotel/' macos/Runner/Configs/AppInfo.xcconfig
 sub 's/^PRODUCT_BUNDLE_IDENTIFIER = .*/PRODUCT_BUNDLE_IDENTIFIER = cm.gestia.hotel/' macos/Runner/Configs/AppInfo.xcconfig
 cp "$I"/macos/*.png macos/Runner/Assets.xcassets/AppIcon.appiconset/
 
