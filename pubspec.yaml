@@ -41,7 +41,7 @@ dependencies:
   meta: ^1.19.0
   path: ^1.9.1
   path_provider: ^2.1.6
-  pdf: ^3.13.1
+  pdf: ^3.14.0
   sqlite3: ^3.9.3
   uuid: ^4.7.0
 
